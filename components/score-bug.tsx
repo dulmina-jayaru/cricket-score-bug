@@ -32,17 +32,20 @@ export function ScoreBug() {
   return (
     <div className="animate-bug-in w-full select-none font-condensed [transform-style:preserve-3d]">
       {/* top gold hairline */}
-      <div className="h-[3px] w-full bg-bug-orange" />
+      <div className="h-[2px] w-full bg-bug-orange" />
 
-      <div className="flex h-16 w-full items-stretch sm:h-[70px]">
-        {/* India flag */}
-        <FlagCell edge="left">
-          <IndiaFlag className="h-full w-full" />
+      <div className="flex h-[52px] w-full items-stretch sm:h-[58px]">
+        {/* India flag (white box) */}
+        <FlagCell>
+          <IndiaFlag className="h-[34px] w-[52px] sm:h-[38px] sm:w-[60px]" />
         </FlagCell>
+
+        {/* Lightning divider: white flag box -> navy */}
+        <Lightning left="white" right="navy" />
 
         {/* Batsmen (dark navy panel) */}
         <div
-          className="animate-fade-up relative flex flex-1 flex-col justify-center gap-[5px] bg-bug-navy pl-3 pr-5 text-white"
+          className="animate-fade-up relative flex flex-1 flex-col justify-center gap-[4px] bg-bug-navy pl-3 pr-4 text-white"
           style={{ animationDelay: "180ms" }}
         >
           <BatsmanRow name="SAMSON" runs="33" balls="17" />
@@ -50,7 +53,7 @@ export function ScoreBug() {
         </div>
 
         {/* Lightning divider: navy -> white */}
-        <Lightning />
+        <Lightning left="navy" right="cream" />
 
         {/* Center match block (white) */}
         <div className="relative flex flex-col items-center justify-center bg-bug-cream bg-[radial-gradient(circle_at_1px_1px,rgba(22,35,63,0.06)_1px,transparent_0)] bg-[length:9px_9px] px-3 text-bug-navy sm:px-5">
@@ -78,12 +81,12 @@ export function ScoreBug() {
           </div>
         </div>
 
-        {/* Lightning divider: white -> navy */}
-        <Lightning flip />
+        {/* Lightning divider: white -> navy (mirrored) */}
+        <Lightning left="navy" right="cream" flip />
 
         {/* Bowler + this over (dark navy panel) */}
         <div
-          className="animate-fade-up relative flex flex-1 flex-col justify-center gap-[6px] bg-bug-navy pl-5 pr-3 text-white"
+          className="animate-fade-up relative flex flex-1 flex-col justify-center gap-[4px] bg-bug-navy pl-4 pr-3 text-white"
           style={{ animationDelay: "260ms" }}
         >
           <div className="flex items-baseline gap-3">
@@ -101,39 +104,53 @@ export function ScoreBug() {
           </div>
         </div>
 
-        {/* NZ flag */}
-        <FlagCell edge="right">
-          <NewZealandFlag className="h-full w-full" />
+        {/* Lightning divider: navy -> white flag box (mirrored) */}
+        <Lightning left="white" right="navy" flip />
+
+        {/* NZ flag (white box) */}
+        <FlagCell>
+          <NewZealandFlag className="h-[34px] w-[52px] sm:h-[38px] sm:w-[60px]" />
         </FlagCell>
       </div>
 
       {/* bottom gold hairline */}
-      <div className="h-[3px] w-full bg-bug-orange" />
+      <div className="h-[2px] w-full bg-bug-orange" />
     </div>
   )
 }
 
-function FlagCell({ children, edge }: { children: React.ReactNode; edge: "left" | "right" }) {
+function FlagCell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex shrink-0 items-stretch">
-      {edge === "right" && <div className="w-[3px] bg-bug-orange" />}
-      <div className="h-full w-[76px] overflow-hidden sm:w-[92px]">{children}</div>
-      {edge === "left" && <div className="w-[3px] bg-bug-orange" />}
+    <div className="flex w-[72px] shrink-0 items-center justify-center bg-white sm:w-[86px]">
+      {children}
     </div>
   )
 }
 
-/* Gold lightning-bolt divider between the dark panel and the white center */
-function Lightning({ flip }: { flip?: boolean }) {
+/* Gold lightning-bolt divider between two panels of any color */
+function Lightning({
+  left,
+  right,
+  flip,
+}: {
+  left: "navy" | "cream" | "white"
+  right: "navy" | "cream" | "white"
+  flip?: boolean
+}) {
+  const colors = {
+    navy: "var(--color-bug-navy)",
+    cream: "var(--color-bug-cream)",
+    white: "#ffffff",
+  }
   return (
     <div
-      className="relative w-[14px] shrink-0 bg-bug-cream sm:w-[18px]"
-      style={flip ? { transform: "scaleX(-1)" } : undefined}
+      className="relative w-[13px] shrink-0 sm:w-[16px]"
+      style={{ backgroundColor: colors[right], ...(flip ? { transform: "scaleX(-1)" } : {}) }}
       aria-hidden="true"
     >
       <svg viewBox="0 0 18 100" preserveAspectRatio="none" className="h-full w-full">
-        {/* navy body with zigzag inner edge */}
-        <polygon points="0,0 12,0 7,25 15,50 7,75 12,100 0,100" fill="var(--color-bug-navy)" />
+        {/* left panel body with zigzag inner edge */}
+        <polygon points="0,0 12,0 7,25 15,50 7,75 12,100 0,100" fill={colors[left]} />
         {/* gold bolt tracing the seam */}
         <polygon points="12,0 16,0 11,25 18,50 11,75 16,100 12,100 8,75 15,50 8,25" fill="var(--color-bug-orange)" />
       </svg>
