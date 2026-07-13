@@ -2,15 +2,16 @@
 
 import { useState, useTransition } from 'react'
 import { Circle, Cloud, CloudOff, MonitorUp, Radio, Redo2, RotateCcw, Undo2, Video, X } from 'lucide-react'
-import { demoMatch, overs, scoreDelivery, undoBall, type BallKind, type GraphicCue, type MatchState } from '@/lib/cricket'
+import { DISMISSALS, allowedOnFreeHit, demoMatch, overs, scoreDelivery, scoreWicket, undoBall, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type WicketInfo } from '@/lib/cricket'
 import { ScoreBug } from './score-bug'
 
 const graphics = ['FOUR','SIX','WICKET','FREE HIT','NO BALL','REVIEW','OUT','NOT OUT','FIFTY','CENTURY','PARTNERSHIP','TARGET','SCORECARD','BATTING CARD','BOWLING CARD','RECENT OVERS','INNINGS BREAK','TOSS','RESULT','PLAYER ID']
 
 export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState }) {
-  const [state,setState]=useState(initial); const [saved,setSaved]=useState(true); const [tab,setTab]=useState<'score'|'graphics'|'match'>('score'); const [isPending,startTransition]=useTransition()
+  const [state,setState]=useState(initial); const [saved,setSaved]=useState(true); const [tab,setTab]=useState<'score'|'graphics'|'match'>('score'); const [isPending,startTransition]=useTransition(); const [wicketOpen,setWicketOpen]=useState(false)
   function commit(next:MatchState){ setState(next); setSaved(false); startTransition(async()=>{try{await fetch('/api/match',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(next)});setSaved(true)}catch{setSaved(false)}}) }
-  function ball(kind:BallKind,runs:number){commit(scoreDelivery(state,kind,runs))}
+  function ball(kind:BallKind,runs:number){if(kind==='wicket'){setWicketOpen(true);return}commit(scoreDelivery(state,kind,runs))}
+  function confirmWicket(info:WicketInfo){commit(scoreWicket(state,info));setWicketOpen(false)}
   function cue(type:string){const q:GraphicCue={type,title:type,detail:type==='PLAYER ID'?state.striker:undefined};commit({...state,preview:q,program:state.autoTake?q:state.program})}
   return <main className="min-h-screen bg-[#0b1018] text-[#e9edf2]">
     <header className="flex h-14 items-center justify-between border-b border-[#29313c] bg-[#111923] px-4">
@@ -36,8 +37,46 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
         {tab==='match' ? <MatchControls state={state} commit={commit}/> : null}
       </aside>
     </div>
+    {wicketOpen ? <WicketDialog state={state} onClose={()=>setWicketOpen(false)} onConfirm={confirmWicket}/> : null}
   </main>
 }
+
+function WicketDialog({state,onClose,onConfirm}:{state:MatchState;onClose:()=>void;onConfirm:(i:WicketInfo)=>void}){
+  const [dismissal,setDismissal]=useState<DismissalKind>('bowled')
+  const [batterOut,setBatterOut]=useState<'striker'|'nonStriker'>('striker')
+  const [runsCompleted,setRunsCompleted]=useState(0)
+  const [crossed,setCrossed]=useState(false)
+  const [fielder,setFielder]=useState('')
+  const [newBatter,setNewBatter]=useState('')
+  const meta=DISMISSALS.find(d=>d.kind===dismissal)!
+  const blocked=state.freeHit&&!allowedOnFreeHit(dismissal)
+  const outName=meta.runOut?(batterOut==='striker'?state.striker:state.nonStriker):state.striker
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="Record dismissal">
+    <div className="w-full max-w-md border border-[#29313c] bg-[#111923]">
+      <div className="flex items-center justify-between border-b border-[#29313c] bg-[#1a2230] px-4 py-3">
+        <b className="tracking-[.14em] text-[#ff7382]">RECORD DISMISSAL</b>
+        <button onClick={onClose} aria-label="Cancel" className="text-[#8995a5]"><X size={18}/></button>
+      </div>
+      <div className="max-h-[70vh] overflow-y-auto p-4">
+        {state.freeHit ? <p className="mb-3 border border-[#e9a928] bg-[#30291a] px-3 py-2 text-[11px] text-[#f1ba4b]">FREE HIT ACTIVE — only run out, obstruction and retired dismissals count.</p> : null}
+        <SectionLabel>DISMISSAL TYPE</SectionLabel>
+        <div className="mb-4 grid grid-cols-2 gap-2">
+          {DISMISSALS.map(d=>{const dis=state.freeHit&&!allowedOnFreeHit(d.kind);return <button key={d.kind} disabled={dis} onClick={()=>setDismissal(d.kind)} className={`min-h-10 border px-2 text-xs font-bold ${dismissal===d.kind?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'} ${dis?'cursor-not-allowed opacity-30':''}`}>{d.label}</button>})}
+        </div>
+        {meta.runOut ? <><SectionLabel>BATTER OUT</SectionLabel><div className="mb-4 grid grid-cols-2 gap-2">{(['striker','nonStriker'] as const).map(b=><button key={b} onClick={()=>setBatterOut(b)} className={`h-10 border text-xs font-bold ${batterOut===b?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'}`}>{b==='striker'?state.striker:state.nonStriker}</button>)}</div>
+        <div className="mb-4 grid grid-cols-2 gap-3"><label className="text-[10px] font-bold text-[#8995a5]">RUNS COMPLETED<input type="number" min={0} value={runsCompleted} onChange={e=>setRunsCompleted(Math.max(0,Number(e.target.value)))} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label><label className="flex items-end gap-2 pb-2 text-xs"><input type="checkbox" checked={crossed} onChange={e=>setCrossed(e.target.checked)}/> Batters crossed</label></div></> : null}
+        {meta.fielder ? <label className="mb-4 block text-[10px] font-bold text-[#8995a5]">FIELDER{meta.kind==='stumped'?' / KEEPER':''}<input value={fielder} onChange={e=>setFielder(e.target.value)} placeholder="Fielder name" className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label> : null}
+        <label className="mb-1 block text-[10px] font-bold text-[#8995a5]">NEW BATTER<input value={newBatter} onChange={e=>setNewBatter(e.target.value)} placeholder="Incoming batter name" className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label>
+        <p className="mt-3 text-[11px] text-[#8995a5]">Out: <b className="text-[#e9edf2]">{outName}</b>{meta.bowler?<> · Wicket credited to <b className="text-[#e9edf2]">{state.bowler}</b></>:<> · No bowler credit</>}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 border-t border-[#29313c] p-4">
+        <button onClick={onClose} className="h-11 border border-[#394556] font-bold">CANCEL</button>
+        <button disabled={blocked||!newBatter.trim()} onClick={()=>onConfirm({dismissal,batterOut,runsCompleted,crossed,fielder:fielder.trim()||undefined,newBatter:newBatter.trim()})} className={`h-11 font-bold ${blocked||!newBatter.trim()?'cursor-not-allowed bg-[#3a2530] text-[#7d5560]':'bg-[#d94f4f] text-white'}`}>CONFIRM WICKET</button>
+      </div>
+    </div>
+  </div>
+}
+function SectionLabel({children}:{children:React.ReactNode}){return <p className="mb-2 text-[10px] font-bold tracking-[.18em] text-[#8995a5]">{children}</p>}
 
 function ProgramVisual({state,cue}:{state:MatchState;cue:GraphicCue}){return <div className="relative flex h-full items-end overflow-hidden bg-[#1b2532] pb-5"><div className="absolute inset-0 grid grid-cols-8 opacity-15">{Array.from({length:8}).map((_,i)=><div key={i} className="border-r border-white"/>)}</div>{cue&&cue.type!=='SCORE BUG'?<div className="absolute inset-0 flex items-center justify-center"><div className="bg-[#ec008c] px-8 py-4 text-center text-3xl font-black tracking-wider text-white"><div>{cue.title}</div>{cue.detail&&<small className="text-sm">{cue.detail}</small>}</div></div>:null}<ScoreBug state={state}/></div>}
 function Monitor({title,color,children}:{title:string;color:string;cue:GraphicCue;children:React.ReactNode}){return <section className="border border-[#29313c] bg-[#111923]"><div className="flex h-8 items-center justify-between border-b border-[#29313c] px-3 text-[10px] font-bold tracking-[.18em]"><span className="flex items-center gap-2"><Circle size={8} fill={color} color={color}/>{title}</span><Video size={13} className="text-[#8995a5]"/></div><div className="aspect-video">{children}</div></section>}
