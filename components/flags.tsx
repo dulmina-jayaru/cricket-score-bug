@@ -1,6 +1,12 @@
 export function IndiaFlag({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 60 40" className={className} aria-label="India flag" role="img">
+    <svg
+      viewBox="0 0 60 40"
+      preserveAspectRatio="xMidYMid slice"
+      className={className}
+      aria-label="India flag"
+      role="img"
+    >
       <rect width="60" height="40" fill="#fff" />
       <rect width="60" height="13.33" y="0" fill="#ff9933" />
       <rect width="60" height="13.33" y="26.67" fill="#138808" />
@@ -26,7 +32,13 @@ export function IndiaFlag({ className }: { className?: string }) {
 
 export function NewZealandFlag({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 60 40" className={className} aria-label="New Zealand flag" role="img">
+    <svg
+      viewBox="0 0 60 40"
+      preserveAspectRatio="xMidYMid slice"
+      className={className}
+      aria-label="New Zealand flag"
+      role="img"
+    >
       <rect width="60" height="40" fill="#00247d" />
       {/* Union Jack canton */}
       <g>

@@ -36,8 +36,8 @@ export function ScoreBug() {
 
       <div className="flex h-16 w-full items-stretch sm:h-[70px]">
         {/* India flag */}
-        <FlagCell>
-          <IndiaFlag className="h-8 w-12 rounded-[2px] sm:h-9 sm:w-[54px]" />
+        <FlagCell edge="left">
+          <IndiaFlag className="h-full w-full" />
         </FlagCell>
 
         {/* Batsmen (dark navy panel) */}
@@ -102,8 +102,8 @@ export function ScoreBug() {
         </div>
 
         {/* NZ flag */}
-        <FlagCell>
-          <NewZealandFlag className="h-8 w-12 rounded-[2px] sm:h-9 sm:w-[54px]" />
+        <FlagCell edge="right">
+          <NewZealandFlag className="h-full w-full" />
         </FlagCell>
       </div>
 
@@ -113,8 +113,14 @@ export function ScoreBug() {
   )
 }
 
-function FlagCell({ children }: { children: React.ReactNode }) {
-  return <div className="relative flex items-center justify-center bg-white px-3 sm:px-4">{children}</div>
+function FlagCell({ children, edge }: { children: React.ReactNode; edge: "left" | "right" }) {
+  return (
+    <div className="flex shrink-0 items-stretch">
+      {edge === "right" && <div className="w-[3px] bg-bug-orange" />}
+      <div className="h-full w-[76px] overflow-hidden sm:w-[92px]">{children}</div>
+      {edge === "left" && <div className="w-[3px] bg-bug-orange" />}
+    </div>
+  )
 }
 
 /* Gold lightning-bolt divider between the dark panel and the white center */
@@ -179,11 +185,16 @@ function BallDot({ ball, shown, delay }: { ball: Ball; shown: boolean; delay: nu
   )
 }
 
+/* Cricket bat strike indicator: angled blade with a short handle */
 function BatIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-      <path d="M15.5 3.2a2.4 2.4 0 0 1 3.4 3.4l-6.1 6.1-3.4-3.4 6.1-6.1Z" />
-      <path d="M10.2 10.6l3.2 3.2-6 6a2 2 0 0 1-2.9 0l-.3-.3a2 2 0 0 1 0-2.9l6-6Z" />
+      <g transform="rotate(45 12 12)">
+        {/* handle */}
+        <rect x="10.6" y="1" width="2.8" height="6" rx="1.4" />
+        {/* blade */}
+        <rect x="9.2" y="7.4" width="5.6" height="15" rx="2.2" />
+      </g>
     </svg>
   )
 }
