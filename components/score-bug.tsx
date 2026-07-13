@@ -34,10 +34,10 @@ export function ScoreBug() {
       {/* top gold hairline */}
       <div className="h-[3px] w-full bg-bug-orange" />
 
-      <div className="flex h-16 w-full items-stretch shadow-[0_-6px_20px_rgba(0,0,0,0.35)] sm:h-[70px]">
+      <div className="flex h-16 w-full items-stretch sm:h-[70px]">
         {/* India flag */}
         <FlagCell>
-          <IndiaFlag className="h-8 w-12 rounded-[2px] shadow sm:h-9 sm:w-[54px]" />
+          <IndiaFlag className="h-8 w-12 rounded-[2px] sm:h-9 sm:w-[54px]" />
         </FlagCell>
 
         {/* Batsmen (dark navy panel) */}
@@ -59,10 +59,9 @@ export function ScoreBug() {
               NZ <span className="font-medium text-bug-navy/55">v</span> IND
             </span>
 
-            {/* magenta score with shine */}
-            <span className="relative inline-flex items-center overflow-hidden rounded-[3px] bg-bug-magenta px-[7px] py-[3px] text-xl font-bold leading-none text-white shadow-md sm:text-[22px]">
+            {/* magenta score */}
+            <span className="inline-flex items-center rounded-[3px] bg-bug-magenta px-[7px] py-[3px] text-xl font-bold leading-none text-white sm:text-[22px]">
               88-0
-              <span className="animate-shine pointer-events-none absolute inset-y-0 -left-6 w-6 bg-white/40 blur-[2px]" />
             </span>
 
             <span className="flex h-5 w-5 items-center justify-center rounded-[3px] bg-bug-gold text-xs font-bold leading-none text-white sm:h-[22px] sm:w-[22px] sm:text-sm">
@@ -104,7 +103,7 @@ export function ScoreBug() {
 
         {/* NZ flag */}
         <FlagCell>
-          <NewZealandFlag className="h-8 w-12 rounded-[2px] shadow sm:h-9 sm:w-[54px]" />
+          <NewZealandFlag className="h-8 w-12 rounded-[2px] sm:h-9 sm:w-[54px]" />
         </FlagCell>
       </div>
 
@@ -150,7 +149,7 @@ function BatsmanRow({
   return (
     <div className="flex items-center gap-2">
       <span className="flex w-3 justify-center">
-        {onStrike && <BatIcon className="h-3.5 w-3.5 text-bug-gold [animation:strike-pulse_1.6s_ease-in-out_infinite]" />}
+        {onStrike && <BatIcon className="h-3.5 w-3.5 text-bug-gold" />}
       </span>
       <span className="min-w-[92px] text-base font-bold uppercase leading-none tracking-wide sm:min-w-[108px] sm:text-lg">
         {name}
@@ -163,14 +162,14 @@ function BatsmanRow({
 
 function BallDot({ ball, shown, delay }: { ball: Ball; shown: boolean; delay: number }) {
   const styles: Record<Ball["kind"], string> = {
-    run: "bg-bug-navy-2 text-white ring-1 ring-white/15",
-    boundary: "bg-bug-navy-2 text-white ring-1 ring-white/15",
+    run: "bg-bug-navy-2 text-white",
+    boundary: "bg-bug-navy-2 text-white",
     six: "bg-bug-magenta text-white",
-    empty: "bg-transparent text-transparent ring-1 ring-white/30",
+    empty: "bg-transparent text-transparent ring-1 ring-white/40",
   }
   return (
     <span
-      className={`flex h-[19px] w-[19px] items-center justify-center rounded-full text-[11px] font-bold shadow-sm transition-all ${styles[ball.kind]} ${
+      className={`flex h-[19px] w-[19px] items-center justify-center rounded-full text-[11px] font-bold transition-transform ${styles[ball.kind]} ${
         shown ? "animate-pop" : "scale-0 opacity-0"
       }`}
       style={{ animationDelay: `${delay}ms` }}
