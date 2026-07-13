@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { Circle, Cloud, CloudOff, MonitorUp, Radio, Redo2, RotateCcw, Undo2, Video, X } from 'lucide-react'
-import { DISMISSALS, allowedOnFreeHit, demoMatch, overs, scoreDelivery, scoreWicket, undoBall, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type WicketInfo } from '@/lib/cricket'
+import { DISMISSALS, allowedOnFreeHit, analytics, demoMatch, overs, scoreDelivery, scoreWicket, undoBall, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type WicketInfo } from '@/lib/cricket'
 import { ScoreBug } from './score-bug'
 
 const graphics = ['FOUR','SIX','WICKET','FREE HIT','NO BALL','REVIEW','OUT','NOT OUT','FIFTY','CENTURY','PARTNERSHIP','TARGET','SCORECARD','BATTING CARD','BOWLING CARD','RECENT OVERS','INNINGS BREAK','TOSS','RESULT','PLAYER ID']
@@ -29,6 +29,7 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
         </div>
         <section className="border border-[#29313c] bg-[#111923]"><SectionTitle>DELIVERY LOG</SectionTitle><div className="flex min-h-20 flex-wrap items-center gap-2 p-3">{state.deliveries.slice(-18).map((d,i)=><div key={d.id} className="flex h-10 min-w-10 flex-col items-center justify-center border border-[#394556] bg-[#182231]"><b className={d.kind==='wicket'?'text-[#e34b62]':d.runs>=4?'text-[#e9a928]':''}>{d.label}</b><small className="text-[8px] text-[#8995a5]">{Math.floor((state.legalBalls-state.deliveries.length+i)/6)+1}</small></div>)}</div></section>
         <div className="mt-4 grid grid-cols-3 gap-3"><Stat label="SCORE" value={`${state.runs}/${state.wickets}`}/><Stat label="OVERS" value={overs(state.legalBalls)}/><Stat label="RUN RATE" value={(state.runs/(state.legalBalls/6)).toFixed(2)}/></div>
+        <AnalyticsPanel state={state}/>
       </section>
       <aside className="bg-[#0e151f]">
         <nav className="grid grid-cols-3 border-b border-[#29313c]">{(['score','graphics','match'] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={`h-12 text-xs font-bold uppercase tracking-wider ${tab===t?'border-b-2 border-[#e9a928] bg-[#182231] text-white':'text-[#8995a5]'}`}>{t}</button>)}</nav>
@@ -78,7 +79,55 @@ function WicketDialog({state,onClose,onConfirm}:{state:MatchState;onClose:()=>vo
 }
 function SectionLabel({children}:{children:React.ReactNode}){return <p className="mb-2 text-[10px] font-bold tracking-[.18em] text-[#8995a5]">{children}</p>}
 
-function ProgramVisual({state,cue}:{state:MatchState;cue:GraphicCue}){return <div className="relative flex h-full items-end overflow-hidden bg-[#1b2532] pb-5"><div className="absolute inset-0 grid grid-cols-8 opacity-15">{Array.from({length:8}).map((_,i)=><div key={i} className="border-r border-white"/>)}</div>{cue&&cue.type!=='SCORE BUG'?<div className="absolute inset-0 flex items-center justify-center"><div className="bg-[#ec008c] px-8 py-4 text-center text-3xl font-black tracking-wider text-white"><div>{cue.title}</div>{cue.detail&&<small className="text-sm">{cue.detail}</small>}</div></div>:null}<ScoreBug state={state}/></div>}
+function AnalyticsPanel({state}:{state:MatchState}){
+  const a=analytics(state)
+  const maxOver=Math.max(6,...a.perOver.map(o=>o.runs))
+  const recent=a.perOver.slice(-8)
+  return <section className="mt-4 border border-[#29313c] bg-[#111923]">
+    <SectionTitle>MATCH ANALYTICS</SectionTitle>
+    <div className="grid grid-cols-4 gap-px bg-[#29313c]">
+      <Mini label="PARTNERSHIP" value={`${a.partnershipRuns} (${a.partnershipBalls})`}/>
+      <Mini label="EXTRAS" value={String(a.extras.total)} sub={`wd ${a.extras.wides} nb ${a.extras.noballs} b ${a.extras.byes} lb ${a.extras.legbyes}`}/>
+      <Mini label="PROJECTED" value={String(a.projected)}/>
+      <Mini label={state.target?'REQ RATE':'BALLS LEFT'} value={state.target&&a.requiredRate!==undefined?a.requiredRate.toFixed(2):String(a.ballsLeft)} sub={state.target?`need ${a.runsNeeded} off ${a.ballsLeft}`:undefined}/>
+    </div>
+    <div className="p-3">
+      <p className="mb-2 text-[10px] font-bold tracking-[.18em] text-[#8995a5]">MANHATTAN · RUNS PER OVER</p>
+      <div className="flex h-24 items-end gap-1">
+        {recent.length?recent.map(o=><div key={o.over} className="flex flex-1 flex-col items-center justify-end gap-1">
+          <div className="flex w-full items-end justify-center" style={{height:`${(o.runs/maxOver)*100}%`}}><div className={`w-full ${o.wickets?'bg-[#d94f4f]':'bg-[#e9a928]'}`} style={{minHeight:2,height:'100%'}} title={`Over ${o.over}: ${o.runs} runs`}/></div>
+          <small className="text-[9px] text-[#8995a5]">{o.over}</small>
+        </div>):<p className="text-xs text-[#8995a5]">No overs logged yet.</p>}
+      </div>
+      {a.fallOfWickets.length?<p className="mt-3 text-[10px] text-[#8995a5]">FoW: {a.fallOfWickets.map(f=>`${f.score}-${f.wicket} (${f.batter}, ${f.over})`).join('  ·  ')}</p>:null}
+    </div>
+  </section>
+}
+function Mini({label,value,sub}:{label:string;value:string;sub?:string}){return <div className="bg-[#111923] p-3"><small className="text-[9px] tracking-widest text-[#8995a5]">{label}</small><div className="mt-1 text-xl font-bold">{value}</div>{sub?<small className="text-[9px] text-[#6f7c8c]">{sub}</small>:null}</div>}
+
+const DATA_GRAPHICS=new Set(['PARTNERSHIP','RECENT OVERS','TARGET','SCORECARD'])
+function ProgramVisual({state,cue}:{state:MatchState;cue:GraphicCue}){
+  const isData=cue&&DATA_GRAPHICS.has(cue.type)
+  const isBanner=cue&&cue.type!=='SCORE BUG'&&!isData
+  return <div className="relative flex h-full items-end overflow-hidden bg-[#1b2532] pb-5">
+    <div className="absolute inset-0 grid grid-cols-8 opacity-15">{Array.from({length:8}).map((_,i)=><div key={i} className="border-r border-white"/>)}</div>
+    {isData?<DataGraphic state={state} type={cue!.type}/>:null}
+    {isBanner?<div className="absolute inset-0 flex items-center justify-center"><div className="bg-[#ec008c] px-8 py-4 text-center text-3xl font-black tracking-wider text-white"><div>{cue!.title}</div>{cue!.detail&&<small className="text-sm">{cue!.detail}</small>}</div></div>:null}
+    <ScoreBug state={state}/>
+  </div>
+}
+function DataGraphic({state,type}:{state:MatchState;type:string}){
+  const a=analytics(state)
+  return <div className="absolute inset-x-6 top-5 bottom-16 flex flex-col justify-center">
+    <div className="border-l-4 border-bug-orange bg-[#0f1a2e]/95 p-4 text-white">
+      <div className="mb-2 flex items-center gap-2"><span className="bg-bug-orange px-2 py-0.5 text-[10px] font-black tracking-widest text-[#111923]">{type}</span><b className="text-sm tracking-wide">{state.bowling} v {state.batting}</b></div>
+      {type==='PARTNERSHIP'?<div className="flex items-end justify-between"><div><p className="text-2xl font-black">{a.partnershipNames[0]} & {a.partnershipNames[1]}</p><p className="text-xs text-white/60">CURRENT PARTNERSHIP</p></div><b className="text-4xl text-bug-gold">{a.partnershipRuns}<small className="text-lg text-white/70"> ({a.partnershipBalls})</small></b></div>:null}
+      {type==='TARGET'?<div className="flex items-end justify-between"><div><p className="text-xs text-white/60">{state.batting} NEED</p><p className="text-4xl font-black text-bug-gold">{a.runsNeeded??'—'}<small className="text-lg text-white/70"> runs</small></p></div><div className="text-right"><p className="text-xs text-white/60">FROM</p><p className="text-2xl font-black">{a.ballsLeft} balls</p><p className="text-xs text-white/60">REQ {a.requiredRate!==undefined?a.requiredRate.toFixed(2):'—'} · PROJ {a.projected}</p></div></div>:null}
+      {type==='RECENT OVERS'?<div><p className="mb-2 text-xs text-white/60">RUNS PER OVER (LAST 8)</p><div className="flex h-20 items-end gap-1.5">{a.perOver.slice(-8).map(o=><div key={o.over} className="flex flex-1 flex-col items-center justify-end gap-1"><b className="text-[10px] text-bug-gold">{o.runs}</b><div className={`w-full ${o.wickets?'bg-[#d94f4f]':'bg-bug-gold'}`} style={{height:`${(o.runs/Math.max(6,...a.perOver.map(x=>x.runs)))*100}%`,minHeight:3}}/><small className="text-[9px] text-white/50">{o.over}</small></div>)}</div></div>:null}
+      {type==='SCORECARD'?<div className="flex items-center justify-between"><div><p className="text-3xl font-black">{state.batting} {state.runs}-{state.wickets}</p><p className="text-xs text-white/60">{overs(state.legalBalls)} OVERS · RR {(state.legalBalls?state.runs/(state.legalBalls/6):0).toFixed(2)}</p></div><div className="text-right text-xs"><p>EXTRAS {a.extras.total}</p><p className="text-white/60">wd {a.extras.wides} · nb {a.extras.noballs} · b {a.extras.byes} · lb {a.extras.legbyes}</p><p className="text-white/60">PROJ {a.projected}</p></div></div>:null}
+    </div>
+  </div>
+}
 function Monitor({title,color,children}:{title:string;color:string;cue:GraphicCue;children:React.ReactNode}){return <section className="border border-[#29313c] bg-[#111923]"><div className="flex h-8 items-center justify-between border-b border-[#29313c] px-3 text-[10px] font-bold tracking-[.18em]"><span className="flex items-center gap-2"><Circle size={8} fill={color} color={color}/>{title}</span><Video size={13} className="text-[#8995a5]"/></div><div className="aspect-video">{children}</div></section>}
 function ScoreControls({ball,state,commit}:{ball:(k:BallKind,r:number)=>void;state:MatchState;commit:(s:MatchState)=>void}){return <div className="p-4"><SectionTitle>RUNS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[0,1,2,3,4,5,6].map(n=><button key={n} onClick={()=>ball('run',n)} className={`h-14 border font-bold ${n===4||n===6?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'}`}>{n===0?'DOT':n}</button>)}<button onClick={()=>ball('wicket',0)} className="h-14 border border-[#d94f4f] bg-[#381d24] font-bold text-[#ff7382]">WKT</button></div><SectionTitle>EXTRAS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[['WD','wide'],['NB','no-ball'],['B','bye'],['LB','leg-bye']].map(([l,k])=><button key={l} onClick={()=>ball(k as BallKind, k==='wide'||k==='no-ball'?0:1)} className="h-11 border border-[#394556] bg-[#182231] font-bold">{l}</button>)}</div><div className="grid grid-cols-2 gap-2"><button onClick={()=>commit({...state,freeHit:!state.freeHit})} className={`h-11 border font-bold ${state.freeHit?'border-[#e9a928] bg-[#e9a928] text-[#111923]':'border-[#394556]'}`}>FREE HIT</button><button className="h-11 border border-[#394556] font-bold">EDIT LAST BALL</button></div><div className="mt-4 border border-[#29313c] p-3"><label className="flex items-center justify-between text-xs"><span>AUTO TAKE EVENTS</span><input type="checkbox" checked={state.autoTake} onChange={e=>commit({...state,autoTake:e.target.checked})}/></label></div></div>}
 function GraphicsControls({state,commit,cue}:{state:MatchState;commit:(s:MatchState)=>void;cue:(s:string)=>void}){return <div className="p-4"><SectionTitle>GRAPHICS LIBRARY</SectionTitle><div className="grid grid-cols-2 gap-2 py-3">{graphics.map(g=><button key={g} onClick={()=>cue(g)} className="min-h-11 border border-[#394556] bg-[#182231] px-2 text-xs font-bold">{g}</button>)}</div><div className="sticky bottom-0 grid grid-cols-3 gap-2 bg-[#0e151f] pt-3"><button onClick={()=>commit({...state,preview:null})} className="h-12 border border-[#394556] font-bold">CLEAR PVW</button><button onClick={()=>commit({...state,program:state.preview})} className="h-12 bg-[#d94f4f] font-bold">TAKE</button><button onClick={()=>commit({...state,program:null})} className="h-12 border border-[#d94f4f] text-[#ff7382] font-bold">CLEAR PGM</button></div></div>}

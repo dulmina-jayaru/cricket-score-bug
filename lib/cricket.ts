@@ -163,6 +163,61 @@ export function scoreWicket(state: MatchState, info: WicketInfo): MatchState {
   }
 }
 
+export type OverBucket = { over: number; runs: number; wickets: number; balls: number }
+export type Analytics = {
+  partnershipRuns: number; partnershipBalls: number; partnershipNames: [string, string]
+  extras: { wides: number; noballs: number; byes: number; legbyes: number; total: number }
+  perOver: OverBucket[]
+  fallOfWickets: { wicket: number; score: number; over: string; batter: string }[]
+  ballsLeft: number; runsNeeded?: number; requiredRate?: number; projected: number
+}
+
+// All analytics are derived from the delivery log so they never desync from the live score.
+export function analytics(state: MatchState): Analytics {
+  const extras = { wides: 0, noballs: 0, byes: 0, legbyes: 0, total: 0 }
+  const perOver: OverBucket[] = []
+  const fallOfWickets: Analytics['fallOfWickets'] = []
+  let legal = 0
+  let running = 0
+  let wkts = 0
+  let partnershipRuns = 0
+  let partnershipBalls = 0
+
+  for (const d of state.deliveries) {
+    const overIdx = Math.floor(legal / 6)
+    let bucket = perOver[overIdx]
+    if (!bucket) bucket = perOver[overIdx] = { over: overIdx + 1, runs: 0, wickets: 0, balls: 0 }
+    running += d.runs
+    bucket.runs += d.runs
+    if (d.legal) { bucket.balls++; legal++ }
+    if (d.kind === 'wide') extras.wides += d.runs
+    else if (d.kind === 'no-ball') extras.noballs += d.runs
+    else if (d.kind === 'bye') extras.byes += d.runs
+    else if (d.kind === 'leg-bye') extras.legbyes += d.runs
+
+    if (d.kind === 'wicket') {
+      wkts++
+      bucket.wickets++
+      fallOfWickets.push({ wicket: wkts, score: running, over: overs(legal), batter: d.batterOut ?? d.batter })
+      partnershipRuns = 0; partnershipBalls = 0
+    } else {
+      partnershipRuns += d.runs
+      if (d.legal) partnershipBalls++
+    }
+  }
+  extras.total = extras.wides + extras.noballs + extras.byes + extras.legbyes
+
+  const ballsLeft = Math.max(0, state.maxOvers * 6 - state.legalBalls)
+  const projected = state.legalBalls ? Math.round((state.runs / state.legalBalls) * state.maxOvers * 6) : 0
+  const runsNeeded = state.target ? Math.max(0, state.target - state.runs) : undefined
+  const requiredRate = state.target && ballsLeft ? (runsNeeded! / (ballsLeft / 6)) : undefined
+
+  return {
+    partnershipRuns, partnershipBalls, partnershipNames: [state.striker, state.nonStriker],
+    extras, perOver, fallOfWickets, ballsLeft, runsNeeded, requiredRate, projected,
+  }
+}
+
 export function undoBall(state: MatchState): MatchState {
   const last = state.deliveries.at(-1); if (!last) return state
   return { ...state, runs: Math.max(0, state.runs - last.runs), wickets: Math.max(0, state.wickets - (last.kind === 'wicket' ? 1 : 0)), legalBalls: Math.max(0, state.legalBalls - (last.legal ? 1 : 0)), deliveries: state.deliveries.slice(0, -1), undo: [last, ...state.undo] }
