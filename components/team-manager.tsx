@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import useSWR from 'swr'
-import { ArrowLeft, GripVertical, Plus, Radio, Save, Shield, Trash2, UserPlus, X } from 'lucide-react'
-import { ROLES, emptyTeam, newPlayer, type Player, type PlayerRole, type Team } from '@/lib/cricket'
+import { ArrowLeft, GripVertical, IdCard, Plus, Radio, Save, Shield, Trash2, UserPlus, X } from 'lucide-react'
+import { BATTING_STYLES, BOWLING_STYLES, ROLES, emptyStats, emptyTeam, newPlayer, type CareerStats, type Player, type PlayerRole, type Team } from '@/lib/cricket'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
@@ -65,7 +65,14 @@ export function TeamManager() {
                     t.players.map((p, i) => (
                       <li key={p.id} className="flex items-center gap-3 px-4 py-2 text-sm">
                         <span className="w-5 text-[10px] text-[#8995a5]">{i + 1}</span>
-                        <span className="flex-1">{p.name}{p.captain ? <span className="ml-2 text-[10px] font-bold text-[#e9a928]">(C)</span> : null}{p.keeper ? <span className="ml-1 text-[10px] font-bold text-[#65c18c]">(WK)</span> : null}</span>
+                        <span className="flex-1">
+                          {p.name}
+                          {p.captain ? <span className="ml-2 text-[10px] font-bold text-[#e9a928]">(C)</span> : null}
+                          {p.keeper ? <span className="ml-1 text-[10px] font-bold text-[#65c18c]">(WK)</span> : null}
+                          {p.stats && (p.stats.batRuns || p.stats.wickets) ? (
+                            <span className="mt-0.5 block text-[10px] text-[#6f7c8c]">{p.stats.matches} M · {p.stats.batRuns} runs · {p.stats.wickets} wkts</span>
+                          ) : null}
+                        </span>
                         <span className="text-[10px] uppercase tracking-wider text-[#8995a5]">{p.role}</span>
                       </li>
                     ))
@@ -85,6 +92,7 @@ export function TeamManager() {
 function TeamEditor({ team, saving, onClose, onSave }: { team: Team; saving: boolean; onClose: () => void; onSave: (t: Team) => void }) {
   const [draft, setDraft] = useState<Team>({ ...team, players: [...team.players] })
   const [dragIndex, setDragIndex] = useState<number | null>(null)
+  const [profileId, setProfileId] = useState<string | null>(null)
 
   function setField<K extends keyof Team>(key: K, value: Team[K]) {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -151,6 +159,7 @@ function TeamEditor({ team, saving, onClose, onSave }: { team: Team; saving: boo
                 </select>
                 <button onClick={() => toggleUnique(p.id, 'captain')} className={`h-9 px-2 text-[11px] font-bold ${p.captain ? 'bg-[#e9a928] text-[#111923]' : 'border border-[#394556] text-[#8995a5]'}`}>C</button>
                 <button onClick={() => toggleUnique(p.id, 'keeper')} className={`h-9 px-2 text-[11px] font-bold ${p.keeper ? 'bg-[#65c18c] text-[#111923]' : 'border border-[#394556] text-[#8995a5]'}`}>WK</button>
+                <button onClick={() => setProfileId(p.id)} aria-label="Edit player profile" title="Player profile & records" className="flex h-9 items-center gap-1 border border-[#394556] px-2 text-[11px] font-bold text-[#8fb7e6]"><IdCard size={14} /> PROFILE</button>
                 <button onClick={() => removePlayer(p.id)} aria-label="Remove player" className="h-9 px-2 text-[#ff7382]"><Trash2 size={14} /></button>
               </li>
             ))}
@@ -163,8 +172,85 @@ function TeamEditor({ team, saving, onClose, onSave }: { team: Team; saving: boo
           <button disabled={!valid || saving} onClick={() => onSave(draft)} className={`flex h-11 items-center justify-center gap-2 font-bold ${valid && !saving ? 'bg-[#e9a928] text-[#111923]' : 'cursor-not-allowed bg-[#3a3625] text-[#7d7660]'}`}><Save size={15} /> {saving ? 'SAVING…' : 'SAVE TEAM'}</button>
         </div>
       </div>
+
+      {profileId ? (
+        <PlayerProfile
+          player={draft.players.find((p) => p.id === profileId)!}
+          onClose={() => setProfileId(null)}
+          onSave={(patch) => { updatePlayer(profileId, patch); setProfileId(null) }}
+        />
+      ) : null}
     </div>
   )
+}
+
+function PlayerProfile({ player, onClose, onSave }: { player: Player; onClose: () => void; onSave: (patch: Partial<Player>) => void }) {
+  const [draft, setDraft] = useState<Player>({ ...player, stats: { ...emptyStats(), ...player.stats } })
+  const stats = draft.stats!
+  function set<K extends keyof Player>(key: K, value: Player[K]) { setDraft((d) => ({ ...d, [key]: value })) }
+  function setStat(key: keyof CareerStats, value: number | string) {
+    setDraft((d) => ({ ...d, stats: { ...d.stats!, [key]: value } }))
+  }
+  const batStats: [keyof CareerStats, string][] = [['matches', 'Matches'], ['batRuns', 'Runs'], ['batAvg', 'Average'], ['batSR', 'Strike Rate'], ['highScore', 'High Score'], ['hundreds', '100s'], ['fifties', '50s']]
+  const bowlStats: [keyof CareerStats, string][] = [['wickets', 'Wickets'], ['bowlAvg', 'Average'], ['economy', 'Economy'], ['fiveWickets', '5W Hauls']]
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Player profile and records">
+      <div className="my-6 w-full max-w-xl border border-[#29313c] bg-[#111923]">
+        <div className="flex items-center justify-between border-b border-[#29313c] bg-[#1a2230] px-4 py-3">
+          <b className="flex items-center gap-2 tracking-[.14em] text-[#8fb7e6]"><IdCard size={16} /> PLAYER PROFILE</b>
+          <button onClick={onClose} aria-label="Close profile" className="text-[#8995a5]"><X size={18} /></button>
+        </div>
+
+        <div className="p-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Field label="NAME"><input value={draft.name} onChange={(e) => set('name', e.target.value)} className="h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white" /></Field>
+            <Field label="JERSEY #"><input type="number" value={draft.jersey ?? ''} onChange={(e) => set('jersey', e.target.value ? Number(e.target.value) : undefined)} className="h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white" /></Field>
+            <Field label="COUNTRY"><input value={draft.country ?? ''} onChange={(e) => set('country', e.target.value)} placeholder="India" className="h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white" /></Field>
+            <Field label="ROLE">
+              <select value={draft.role} onChange={(e) => set('role', e.target.value as PlayerRole)} className="h-10 w-full border border-[#394556] bg-[#182231] px-2 text-xs text-white">
+                {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </select>
+            </Field>
+            <Field label="BATTING STYLE">
+              <select value={draft.battingStyle} onChange={(e) => set('battingStyle', e.target.value as Player['battingStyle'])} className="h-10 w-full border border-[#394556] bg-[#182231] px-2 text-xs text-white">
+                {BATTING_STYLES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </Field>
+            <Field label="BOWLING STYLE">
+              <select value={draft.bowlingStyle} onChange={(e) => set('bowlingStyle', e.target.value as Player['bowlingStyle'])} className="h-10 w-full border border-[#394556] bg-[#182231] px-2 text-xs text-white">
+                {BOWLING_STYLES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </Field>
+          </div>
+
+          <h3 className="mt-5 text-[10px] font-bold tracking-[.18em] text-[#e9a928]">CAREER BATTING</h3>
+          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {batStats.map(([k, l]) => (
+              <StatField key={k} label={l} value={stats[k] as number} onChange={(v) => setStat(k, v)} />
+            ))}
+          </div>
+
+          <h3 className="mt-5 text-[10px] font-bold tracking-[.18em] text-[#65c18c]">CAREER BOWLING</h3>
+          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {bowlStats.map(([k, l]) => (
+              <StatField key={k} label={l} value={stats[k] as number} onChange={(v) => setStat(k, v)} />
+            ))}
+            <Field label="BEST BOWLING"><input value={stats.bestBowling} onChange={(e) => setStat('bestBowling', e.target.value)} placeholder="5/24" className="h-9 w-full border border-[#394556] bg-[#182231] px-2 text-sm text-white" /></Field>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 border-t border-[#29313c] p-4">
+          <button onClick={onClose} className="h-11 border border-[#394556] font-bold">CANCEL</button>
+          <button disabled={!draft.name.trim()} onClick={() => onSave(draft)} className={`flex h-11 items-center justify-center gap-2 font-bold ${draft.name.trim() ? 'bg-[#8fb7e6] text-[#111923]' : 'cursor-not-allowed bg-[#2b3746] text-[#5d6b7d]'}`}><Save size={15} /> SAVE PROFILE</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function StatField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return <Field label={label}><input type="number" step="any" value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-9 w-full border border-[#394556] bg-[#182231] px-2 text-sm text-white" /></Field>
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

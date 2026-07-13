@@ -12,7 +12,20 @@ export type Delivery = {
 export type GraphicCue = { type: string; title: string; detail?: string } | null
 
 export type PlayerRole = 'batter' | 'bowler' | 'all-rounder' | 'wk-batter'
-export type Player = { id: string; name: string; role: PlayerRole; captain?: boolean; keeper?: boolean }
+export type BattingStyle = 'Right-hand bat' | 'Left-hand bat'
+export type BowlingStyle =
+  | 'Right-arm fast' | 'Right-arm medium' | 'Right-arm off-spin' | 'Right-arm leg-spin'
+  | 'Left-arm fast' | 'Left-arm medium' | 'Left-arm orthodox' | 'Left-arm wrist-spin' | 'None'
+
+export type CareerStats = {
+  matches: number
+  batRuns: number; batAvg: number; batSR: number; hundreds: number; fifties: number; highScore: number
+  wickets: number; bowlAvg: number; economy: number; bestBowling: string; fiveWickets: number
+}
+export type Player = {
+  id: string; name: string; role: PlayerRole; captain?: boolean; keeper?: boolean
+  jersey?: number; country?: string; battingStyle?: BattingStyle; bowlingStyle?: BowlingStyle; stats?: CareerStats
+}
 export type Team = { id: string; name: string; shortName: string; color: string; players: Player[] }
 
 export const ROLES: { value: PlayerRole; label: string }[] = [
@@ -21,12 +34,20 @@ export const ROLES: { value: PlayerRole; label: string }[] = [
   { value: 'all-rounder', label: 'All-rounder' },
   { value: 'wk-batter', label: 'WK-batter' },
 ]
+export const BATTING_STYLES: BattingStyle[] = ['Right-hand bat', 'Left-hand bat']
+export const BOWLING_STYLES: BowlingStyle[] = [
+  'Right-arm fast', 'Right-arm medium', 'Right-arm off-spin', 'Right-arm leg-spin',
+  'Left-arm fast', 'Left-arm medium', 'Left-arm orthodox', 'Left-arm wrist-spin', 'None',
+]
 
+export function emptyStats(): CareerStats {
+  return { matches: 0, batRuns: 0, batAvg: 0, batSR: 0, hundreds: 0, fifties: 0, highScore: 0, wickets: 0, bowlAvg: 0, economy: 0, bestBowling: '-', fiveWickets: 0 }
+}
 export function emptyTeam(): Team {
   return { id: `team-${Math.random().toString(36).slice(2, 9)}`, name: '', shortName: '', color: '#1e73be', players: [] }
 }
 export function newPlayer(): Player {
-  return { id: `p-${Math.random().toString(36).slice(2, 9)}`, name: '', role: 'batter' }
+  return { id: `p-${Math.random().toString(36).slice(2, 9)}`, name: '', role: 'batter', battingStyle: 'Right-hand bat', bowlingStyle: 'None', stats: emptyStats() }
 }
 
 export type WicketInfo = {
