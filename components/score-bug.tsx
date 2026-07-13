@@ -18,7 +18,6 @@ export function ScoreBug() {
   const [ballsShown, setBallsShown] = useState(0)
 
   useEffect(() => {
-    // reveal balls one-by-one after the bug slides in
     let i = 0
     const start = setTimeout(function tick() {
       i += 1
@@ -31,19 +30,19 @@ export function ScoreBug() {
   }, [])
 
   return (
-    <div className="animate-bug-in w-full font-sans [transform-style:preserve-3d]">
+    <div className="animate-bug-in w-full select-none font-condensed [transform-style:preserve-3d]">
       {/* top gold hairline */}
       <div className="h-[3px] w-full bg-bug-orange" />
 
-      <div className="flex h-16 w-full items-stretch bg-bug-cream text-bug-navy shadow-[0_-6px_20px_rgba(0,0,0,0.35)] sm:h-[74px]">
+      <div className="flex h-16 w-full items-stretch bg-bug-cream text-bug-navy shadow-[0_-6px_20px_rgba(0,0,0,0.35)] sm:h-[70px]">
         {/* India flag */}
-        <FlagCell>
+        <FlagCell side="left">
           <IndiaFlag className="h-8 w-12 rounded-[2px] shadow sm:h-9 sm:w-[54px]" />
         </FlagCell>
 
         {/* Batsmen */}
         <div
-          className="animate-fade-up flex flex-1 flex-col justify-center gap-[3px] pl-3 pr-4 sm:pl-4"
+          className="animate-fade-up relative flex flex-1 flex-col justify-center gap-[5px] bg-bug-cream bg-[radial-gradient(circle_at_1px_1px,rgba(22,35,63,0.06)_1px,transparent_0)] bg-[length:9px_9px] pl-4 pr-5"
           style={{ animationDelay: "180ms" }}
         >
           <BatsmanRow name="SAMSON" runs="33" balls="17" />
@@ -51,49 +50,44 @@ export function ScoreBug() {
         </div>
 
         {/* Center match block */}
-        <div className="flex flex-col items-center justify-center bg-bug-navy px-3 text-white sm:px-5">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <span className="font-condensed text-base font-semibold tracking-wide sm:text-lg">
-              NZ v <span className="text-bug-gold">IND</span>
-            </span>
+        <div className="relative flex flex-col items-center justify-center bg-bug-navy px-3 text-white sm:px-5">
+          <div className="flex items-center gap-2 sm:gap-[10px]">
+            <span className="text-base font-bold uppercase leading-none tracking-wide sm:text-lg">NZ v IND</span>
 
             {/* magenta score with shine */}
-            <span className="relative inline-flex items-center overflow-hidden rounded-[3px] bg-bug-magenta px-2 py-[2px] font-condensed text-xl font-bold leading-none text-white shadow-md sm:text-2xl">
+            <span className="relative inline-flex items-center overflow-hidden rounded-[3px] bg-bug-magenta px-[7px] py-[3px] text-xl font-bold leading-none text-white shadow-md sm:text-[22px]">
               88-0
               <span className="animate-shine pointer-events-none absolute inset-y-0 -left-6 w-6 bg-white/40 blur-[2px]" />
             </span>
 
-            <span className="rounded-[3px] bg-white/15 px-[6px] py-[2px] font-condensed text-xs font-bold text-bug-gold ring-1 ring-white/20 sm:text-sm">
+            <span className="flex h-5 w-5 items-center justify-center rounded-[3px] bg-bug-gold text-xs font-bold leading-none text-bug-navy sm:h-[22px] sm:w-[22px] sm:text-sm">
               P
             </span>
 
-            <span className="font-condensed text-sm font-medium text-white/90 sm:text-base">
-              5.4 <span className="text-white/60">OVERS</span>
+            <span className="text-sm font-semibold leading-none sm:text-base">
+              5.4 <span className="font-medium text-white/70">OVERS</span>
             </span>
           </div>
 
-          <div className="mt-[2px] font-condensed text-[11px] font-medium tracking-[0.14em] text-white/70 sm:text-xs">
+          <div className="mt-[3px] text-[11px] font-semibold tracking-[0.12em] text-white/70 sm:text-xs">
             RUN RATE <span className="text-white">15.53</span>
           </div>
         </div>
 
         {/* Bowler + this over */}
         <div
-          className="animate-fade-up flex flex-1 flex-col justify-center gap-1 pl-4 pr-3"
+          className="animate-fade-up relative flex flex-1 flex-col justify-center gap-[6px] bg-bug-cream bg-[radial-gradient(circle_at_1px_1px,rgba(22,35,63,0.06)_1px,transparent_0)] bg-[length:9px_9px] pl-5 pr-4"
           style={{ animationDelay: "260ms" }}
         >
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-condensed text-lg font-bold tracking-wide sm:text-xl">DUFFY</span>
-            <span className="flex items-baseline gap-2">
-              <span className="font-condensed text-lg font-bold text-bug-gold sm:text-xl">0-31</span>
-              <span className="font-condensed text-sm text-bug-navy/55">1.4</span>
+          <div className="flex items-baseline gap-3">
+            <span className="text-lg font-bold uppercase tracking-wide sm:text-xl">DUFFY</span>
+            <span className="ml-auto flex items-baseline gap-2">
+              <span className="text-lg font-bold text-bug-gold sm:text-xl">0-31</span>
+              <span className="text-sm font-medium text-bug-navy/50">1.4</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="mr-1 font-condensed text-[10px] font-semibold uppercase tracking-wider text-bug-navy/50">
-              This over
-            </span>
+          <div className="flex items-center gap-[7px]">
             {THIS_OVER.map((b, i) => (
               <BallDot key={i} ball={b} shown={i < ballsShown} delay={i * 40} />
             ))}
@@ -101,7 +95,7 @@ export function ScoreBug() {
         </div>
 
         {/* NZ flag */}
-        <FlagCell>
+        <FlagCell side="right">
           <NewZealandFlag className="h-8 w-12 rounded-[2px] shadow sm:h-9 sm:w-[54px]" />
         </FlagCell>
       </div>
@@ -112,10 +106,17 @@ export function ScoreBug() {
   )
 }
 
-function FlagCell({ children }: { children: React.ReactNode }) {
+function FlagCell({ children, side }: { children: React.ReactNode; side: "left" | "right" }) {
   return (
-    <div className="flex items-center justify-center bg-white px-2 shadow-[inset_-1px_0_0_rgba(0,0,0,0.08)] sm:px-3">
+    <div className="relative flex items-center justify-center bg-white px-3 sm:px-4">
       {children}
+      {/* angled gold divider toward the panel */}
+      <div
+        className={`absolute inset-y-0 w-3 bg-bug-orange ${side === "left" ? "-right-2" : "-left-2"}`}
+        style={{
+          clipPath: side === "left" ? "polygon(0 0, 100% 0, 60% 100%, 0 100%)" : "polygon(40% 0, 100% 0, 100% 100%, 0 100%)",
+        }}
+      />
     </div>
   )
 }
@@ -134,27 +135,27 @@ function BatsmanRow({
   return (
     <div className="flex items-center gap-2">
       <span className="flex w-3 justify-center">
-        {onStrike && <BatIcon className="h-3 w-3 text-bug-navy [animation:strike-pulse_1.6s_ease-in-out_infinite]" />}
+        {onStrike && <BatIcon className="h-3.5 w-3.5 text-bug-navy [animation:strike-pulse_1.6s_ease-in-out_infinite]" />}
       </span>
-      <span className="min-w-[86px] font-condensed text-base font-bold uppercase leading-none tracking-wide sm:min-w-[104px] sm:text-lg">
+      <span className="min-w-[92px] text-base font-bold uppercase leading-none tracking-wide sm:min-w-[108px] sm:text-lg">
         {name}
       </span>
-      <span className="ml-auto font-condensed text-base font-bold text-bug-gold sm:text-lg">{runs}</span>
-      <span className="w-6 text-right font-condensed text-xs font-medium text-bug-navy/50">{balls}</span>
+      <span className="ml-auto text-lg font-bold leading-none text-bug-navy sm:text-xl">{runs}</span>
+      <span className="w-6 text-right text-xs font-medium text-bug-navy/45">{balls}</span>
     </div>
   )
 }
 
 function BallDot({ ball, shown, delay }: { ball: Ball; shown: boolean; delay: number }) {
   const styles: Record<Ball["kind"], string> = {
-    run: "bg-bug-navy text-white",
-    boundary: "bg-[#1f7a3d] text-white",
+    run: "bg-bug-navy-2 text-white",
+    boundary: "bg-bug-navy-2 text-white",
     six: "bg-bug-magenta text-white",
-    empty: "bg-transparent text-bug-navy/40 ring-1 ring-bug-navy/25",
+    empty: "bg-white text-transparent ring-1 ring-bug-navy/20",
   }
   return (
     <span
-      className={`flex h-5 w-5 items-center justify-center rounded-full font-condensed text-[11px] font-bold shadow-sm transition-all ${styles[ball.kind]} ${
+      className={`flex h-[19px] w-[19px] items-center justify-center rounded-full text-[11px] font-bold shadow-sm transition-all ${styles[ball.kind]} ${
         shown ? "animate-pop" : "scale-0 opacity-0"
       }`}
       style={{ animationDelay: `${delay}ms` }}
