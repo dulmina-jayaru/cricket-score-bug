@@ -62,13 +62,14 @@ export function ScoreBug() {
               NZ <span className="font-medium text-bug-navy/55">v</span> IND
             </span>
 
-            {/* magenta score */}
-            <span className="inline-flex items-center rounded-[3px] bg-bug-magenta px-[7px] py-[3px] text-xl font-bold leading-none text-white sm:text-[22px]">
-              88-0
-            </span>
-
-            <span className="flex h-5 w-5 items-center justify-center rounded-[3px] bg-bug-gold text-xs font-bold leading-none text-white sm:h-[22px] sm:w-[22px] sm:text-sm">
-              P
+            {/* merged magenta score + gold powerplay chip */}
+            <span className="inline-flex items-stretch overflow-hidden rounded-[3px]">
+              <span className="inline-flex items-center bg-bug-magenta px-[7px] py-[3px] text-xl font-bold leading-none text-white sm:text-[22px]">
+                88-0
+              </span>
+              <span className="inline-flex w-[22px] items-center justify-center bg-bug-gold text-xs font-bold leading-none text-white sm:w-6 sm:text-sm">
+                P
+              </span>
             </span>
 
             <span className="text-sm font-semibold leading-none sm:text-base">
