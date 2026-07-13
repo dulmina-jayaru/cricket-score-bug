@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Circle, Cloud, CloudOff, MonitorUp, Radio, Redo2, RotateCcw, Undo2, Video, X } from 'lucide-react'
-import { DISMISSALS, allowedOnFreeHit, analytics, demoMatch, overs, scoreDelivery, scoreWicket, undoBall, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type WicketInfo } from '@/lib/cricket'
+import useSWR from 'swr'
+import { Circle, Cloud, CloudOff, Download, MonitorUp, Radio, Redo2, RotateCcw, Undo2, Users, Video, X } from 'lucide-react'
+import { DISMISSALS, allowedOnFreeHit, analytics, demoMatch, overs, scoreDelivery, scoreWicket, undoBall, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type Team, type WicketInfo } from '@/lib/cricket'
 import { ScoreBug } from './score-bug'
 
 const graphics = ['FOUR','SIX','WICKET','FREE HIT','NO BALL','REVIEW','OUT','NOT OUT','FIFTY','CENTURY','PARTNERSHIP','TARGET','SCORECARD','BATTING CARD','BOWLING CARD','RECENT OVERS','INNINGS BREAK','TOSS','RESULT','PLAYER ID']
@@ -16,7 +17,7 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
   return <main className="min-h-screen bg-[#0b1018] text-[#e9edf2]">
     <header className="flex h-14 items-center justify-between border-b border-[#29313c] bg-[#111923] px-4">
       <div className="flex items-center gap-3"><div className="flex h-8 w-8 items-center justify-center bg-[#e9a928] text-[#111923]"><Radio size={18}/></div><div><b className="tracking-[.14em]">CRICKET CONTROL</b><p className="text-[10px] text-[#8995a5]">INTERNATIONAL BROADCAST SYSTEM</p></div></div>
-      <div className="flex items-center gap-2 text-xs"><span className="border border-[#29313c] px-3 py-2 font-bold">{state.home} v {state.away} · T20</span><span className={`flex items-center gap-2 px-3 py-2 ${saved?'text-[#65c18c]':'text-[#e9a928]'}`}>{saved?<Cloud size={14}/>:<CloudOff size={14}/>} {isPending?'SYNCING':saved?'SAVED':'UNSAVED'}</span><IconButton label="Undo" onClick={()=>commit(undoBall(state))}><Undo2 size={16}/></IconButton><IconButton label="Redo"><Redo2 size={16}/></IconButton><a href="/output" target="_blank" className="flex items-center gap-2 bg-[#263142] px-3 py-2 font-bold"><MonitorUp size={15}/> OUTPUT</a><button onClick={()=>commit({...state,program:null})} className="flex items-center gap-2 bg-[#c64545] px-3 py-2 font-bold"><X size={15}/> CLEAR ALL</button></div>
+      <div className="flex items-center gap-2 text-xs"><span className="border border-[#29313c] px-3 py-2 font-bold">{state.home} v {state.away} · T20</span><span className={`flex items-center gap-2 px-3 py-2 ${saved?'text-[#65c18c]':'text-[#e9a928]'}`}>{saved?<Cloud size={14}/>:<CloudOff size={14}/>} {isPending?'SYNCING':saved?'SAVED':'UNSAVED'}</span><IconButton label="Undo" onClick={()=>commit(undoBall(state))}><Undo2 size={16}/></IconButton><IconButton label="Redo"><Redo2 size={16}/></IconButton><a href="/teams" className="flex items-center gap-2 bg-[#263142] px-3 py-2 font-bold"><Users size={15}/> TEAMS</a><a href="/output" target="_blank" className="flex items-center gap-2 bg-[#263142] px-3 py-2 font-bold"><MonitorUp size={15}/> OUTPUT</a><button onClick={()=>commit({...state,program:null})} className="flex items-center gap-2 bg-[#c64545] px-3 py-2 font-bold"><X size={15}/> CLEAR ALL</button></div>
     </header>
     <div className="grid min-h-[calc(100vh-56px)] grid-cols-[minmax(0,1fr)_390px]">
       <section className="min-w-0 border-r border-[#29313c] p-4">
@@ -131,7 +132,43 @@ function DataGraphic({state,type}:{state:MatchState;type:string}){
 function Monitor({title,color,children}:{title:string;color:string;cue:GraphicCue;children:React.ReactNode}){return <section className="border border-[#29313c] bg-[#111923]"><div className="flex h-8 items-center justify-between border-b border-[#29313c] px-3 text-[10px] font-bold tracking-[.18em]"><span className="flex items-center gap-2"><Circle size={8} fill={color} color={color}/>{title}</span><Video size={13} className="text-[#8995a5]"/></div><div className="aspect-video">{children}</div></section>}
 function ScoreControls({ball,state,commit}:{ball:(k:BallKind,r:number)=>void;state:MatchState;commit:(s:MatchState)=>void}){return <div className="p-4"><SectionTitle>RUNS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[0,1,2,3,4,5,6].map(n=><button key={n} onClick={()=>ball('run',n)} className={`h-14 border font-bold ${n===4||n===6?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'}`}>{n===0?'DOT':n}</button>)}<button onClick={()=>ball('wicket',0)} className="h-14 border border-[#d94f4f] bg-[#381d24] font-bold text-[#ff7382]">WKT</button></div><SectionTitle>EXTRAS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[['WD','wide'],['NB','no-ball'],['B','bye'],['LB','leg-bye']].map(([l,k])=><button key={l} onClick={()=>ball(k as BallKind, k==='wide'||k==='no-ball'?0:1)} className="h-11 border border-[#394556] bg-[#182231] font-bold">{l}</button>)}</div><div className="grid grid-cols-2 gap-2"><button onClick={()=>commit({...state,freeHit:!state.freeHit})} className={`h-11 border font-bold ${state.freeHit?'border-[#e9a928] bg-[#e9a928] text-[#111923]':'border-[#394556]'}`}>FREE HIT</button><button className="h-11 border border-[#394556] font-bold">EDIT LAST BALL</button></div><div className="mt-4 border border-[#29313c] p-3"><label className="flex items-center justify-between text-xs"><span>AUTO TAKE EVENTS</span><input type="checkbox" checked={state.autoTake} onChange={e=>commit({...state,autoTake:e.target.checked})}/></label></div></div>}
 function GraphicsControls({state,commit,cue}:{state:MatchState;commit:(s:MatchState)=>void;cue:(s:string)=>void}){return <div className="p-4"><SectionTitle>GRAPHICS LIBRARY</SectionTitle><div className="grid grid-cols-2 gap-2 py-3">{graphics.map(g=><button key={g} onClick={()=>cue(g)} className="min-h-11 border border-[#394556] bg-[#182231] px-2 text-xs font-bold">{g}</button>)}</div><div className="sticky bottom-0 grid grid-cols-3 gap-2 bg-[#0e151f] pt-3"><button onClick={()=>commit({...state,preview:null})} className="h-12 border border-[#394556] font-bold">CLEAR PVW</button><button onClick={()=>commit({...state,program:state.preview})} className="h-12 bg-[#d94f4f] font-bold">TAKE</button><button onClick={()=>commit({...state,program:null})} className="h-12 border border-[#d94f4f] text-[#ff7382] font-bold">CLEAR PGM</button></div></div>}
-function MatchControls({state,commit}:{state:MatchState;commit:(s:MatchState)=>void}){return <div className="p-4"><SectionTitle>MATCH CONFIGURATION</SectionTitle>{[['Batting team','batting'],['Bowling team','bowling'],['Striker','striker'],['Non-striker','nonStriker'],['Bowler','bowler']].map(([l,k])=><label key={k} className="mt-3 block text-[10px] font-bold text-[#8995a5]">{l.toUpperCase()}<input value={String(state[k as keyof MatchState]??'')} onChange={e=>commit({...state,[k]:e.target.value})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label>)}<label className="mt-3 block text-[10px] font-bold text-[#8995a5]">MAX OVERS<input type="number" value={state.maxOvers} onChange={e=>commit({...state,maxOvers:Number(e.target.value)})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label><div className="mt-5 grid gap-2"><button className="h-11 bg-[#e9a928] font-bold text-[#111923]">START NEXT INNINGS</button><button className="h-11 border border-[#d94f4f] font-bold text-[#ff7382]">END MATCH</button></div></div>}
+const teamsFetcher=(url:string)=>fetch(url).then(r=>r.json())
+function MatchControls({state,commit}:{state:MatchState;commit:(s:MatchState)=>void}){
+  const {data:teams=[]}=useSWR<Team[]>('/api/teams',teamsFetcher)
+  function loadSquad(field:'batting'|'bowling',team?:Team){
+    if(!team)return
+    const names=team.players.map(p=>p.name).filter(Boolean)
+    if(field==='batting'){
+      commit({...state,batting:team.shortName,striker:names[0]??state.striker,nonStriker:names[1]??state.nonStriker,
+        strikerRuns:0,strikerBalls:0,nonStrikerRuns:0,nonStrikerBalls:0})
+    }else{
+      const firstBowler=team.players.find(p=>p.role==='bowler'||p.role==='all-rounder')?.name
+      commit({...state,bowling:team.shortName,bowler:firstBowler??names[0]??state.bowler,bowlerRuns:0,bowlerWickets:0,bowlerBalls:0})
+    }
+  }
+  return <div className="p-4">
+    <SectionTitle>LOAD SQUADS</SectionTitle>
+    {teams.length===0?<p className="py-3 text-xs text-[#8995a5]">No saved teams. <a href="/teams" className="text-[#e9a928] underline">Create teams</a> to load squads and batting orders.</p>:
+    <div className="grid grid-cols-2 gap-2 py-3">
+      <label className="text-[10px] font-bold text-[#8995a5]">BATTING SQUAD<select onChange={e=>loadSquad('batting',teams.find(t=>t.id===e.target.value))} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-2 text-sm text-white"><option value="">Select team…</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <label className="text-[10px] font-bold text-[#8995a5]">BOWLING SQUAD<select onChange={e=>loadSquad('bowling',teams.find(t=>t.id===e.target.value))} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-2 text-sm text-white"><option value="">Select team…</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+    </div>}
+    <a href="/teams" className="mb-2 flex items-center justify-center gap-2 border border-[#394556] py-2 text-xs font-bold"><Users size={13}/> MANAGE TEAMS</a>
+    <SectionTitle>MATCH CONFIGURATION</SectionTitle>
+    {([['Batting team','batting'],['Bowling team','bowling'],['Striker','striker'],['Non-striker','nonStriker'],['Bowler','bowler']] as const).map(([l,k])=>{
+      const battingTeam=teams.find(t=>t.shortName===state.batting)
+      const bowlingTeam=teams.find(t=>t.shortName===state.bowling)
+      const opts=(k==='striker'||k==='nonStriker')?battingTeam?.players:(k==='bowler')?bowlingTeam?.players:undefined
+      return <label key={k} className="mt-3 block text-[10px] font-bold text-[#8995a5]">{l.toUpperCase()}
+        {opts&&opts.length?
+          <select value={String(state[k]??'')} onChange={e=>commit({...state,[k]:e.target.value})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-2 text-sm text-white"><option value="">—</option>{opts.map(p=><option key={p.id} value={p.name}>{p.name}</option>)}</select>
+          :<input value={String(state[k]??'')} onChange={e=>commit({...state,[k]:e.target.value})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/>}
+      </label>
+    })}
+    <label className="mt-3 block text-[10px] font-bold text-[#8995a5]">MAX OVERS<input type="number" value={state.maxOvers} onChange={e=>commit({...state,maxOvers:Number(e.target.value)})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label>
+    <div className="mt-5 grid gap-2"><button className="flex h-11 items-center justify-center gap-2 bg-[#e9a928] font-bold text-[#111923]"><Download size={15}/> START NEXT INNINGS</button><button className="h-11 border border-[#d94f4f] font-bold text-[#ff7382]">END MATCH</button></div>
+  </div>
+}
 function SectionTitle({children}:{children:React.ReactNode}){return <h2 className="border-b border-[#29313c] px-3 py-2 text-[10px] font-bold tracking-[.18em] text-[#8995a5]">{children}</h2>}
 function Player({title,name,stat,active}:{title:string;name:string;stat:string;active?:boolean}){return <div className={`border-l-2 ${active?'border-[#e9a928]':'border-[#4d5d71]'} bg-[#182231] px-3 py-2`}><small className="text-[9px] text-[#8995a5]">{title}</small><div className="flex justify-between"><b>{name}</b><b className="text-[#e9a928]">{stat}</b></div></div>}
 function Stat({label,value}:{label:string;value:string}){return <div className="border border-[#29313c] bg-[#111923] p-3"><small className="text-[9px] tracking-widest text-[#8995a5]">{label}</small><div className="mt-1 text-2xl font-bold">{value}</div></div>}

@@ -11,6 +11,24 @@ export type Delivery = {
 }
 export type GraphicCue = { type: string; title: string; detail?: string } | null
 
+export type PlayerRole = 'batter' | 'bowler' | 'all-rounder' | 'wk-batter'
+export type Player = { id: string; name: string; role: PlayerRole; captain?: boolean; keeper?: boolean }
+export type Team = { id: string; name: string; shortName: string; color: string; players: Player[] }
+
+export const ROLES: { value: PlayerRole; label: string }[] = [
+  { value: 'batter', label: 'Batter' },
+  { value: 'bowler', label: 'Bowler' },
+  { value: 'all-rounder', label: 'All-rounder' },
+  { value: 'wk-batter', label: 'WK-batter' },
+]
+
+export function emptyTeam(): Team {
+  return { id: `team-${Math.random().toString(36).slice(2, 9)}`, name: '', shortName: '', color: '#1e73be', players: [] }
+}
+export function newPlayer(): Player {
+  return { id: `p-${Math.random().toString(36).slice(2, 9)}`, name: '', role: 'batter' }
+}
+
 export type WicketInfo = {
   dismissal: DismissalKind
   batterOut: 'striker' | 'nonStriker'
