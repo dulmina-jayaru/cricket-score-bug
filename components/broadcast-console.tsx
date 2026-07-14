@@ -3,17 +3,21 @@
 import { useState, useTransition } from 'react'
 import useSWR from 'swr'
 import { Circle, Cloud, CloudOff, Download, MonitorUp, Radio, Redo2, RotateCcw, Undo2, Users, Video, X } from 'lucide-react'
-import { DISMISSALS, allowedOnFreeHit, analytics, demoMatch, overs, scoreDelivery, scoreWicket, undoBall, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type Team, type WicketInfo } from '@/lib/cricket'
+import { DISMISSALS, allowedOnFreeHit, analytics, demoMatch, overs, scoreDelivery, scoreWicket, undoBall, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type Player, type Team, type WicketInfo } from '@/lib/cricket'
 import { ScoreBug } from './score-bug'
 
-const graphics = ['FOUR','SIX','WICKET','FREE HIT','NO BALL','REVIEW','OUT','NOT OUT','FIFTY','CENTURY','PARTNERSHIP','TARGET','SCORECARD','BATTING CARD','BOWLING CARD','RECENT OVERS','INNINGS BREAK','TOSS','RESULT','PLAYER ID']
+const graphics = ['FOUR','SIX','WICKET','FREE HIT','NO BALL','REVIEW','OUT','NOT OUT','FIFTY','CENTURY','PARTNERSHIP','TARGET','SCORECARD','BATTING CARD','BOWLING CARD','RECENT OVERS','INNINGS BREAK','TOSS','RESULT','PLAYER CARD']
+
+const teamsFetcher=(url:string)=>fetch(url).then(r=>r.json())
 
 export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState }) {
   const [state,setState]=useState(initial); const [saved,setSaved]=useState(true); const [tab,setTab]=useState<'score'|'graphics'|'match'>('score'); const [isPending,startTransition]=useTransition(); const [wicketOpen,setWicketOpen]=useState(false)
+  const {data:teams=[]}=useSWR<Team[]>('/api/teams',teamsFetcher)
+  const playerIndex=Object.fromEntries(teams.flatMap(t=>t.players.map(p=>[p.name,{player:p,team:t}] as const)))
   function commit(next:MatchState){ setState(next); setSaved(false); startTransition(async()=>{try{await fetch('/api/match',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(next)});setSaved(true)}catch{setSaved(false)}}) }
   function ball(kind:BallKind,runs:number){if(kind==='wicket'){setWicketOpen(true);return}commit(scoreDelivery(state,kind,runs))}
   function confirmWicket(info:WicketInfo){commit(scoreWicket(state,info));setWicketOpen(false)}
-  function cue(type:string){const q:GraphicCue={type,title:type,detail:type==='PLAYER ID'?state.striker:undefined};commit({...state,preview:q,program:state.autoTake?q:state.program})}
+  function cue(type:string,detail?:string){const q:GraphicCue={type,title:type,detail:detail??(type==='PLAYER CARD'?state.striker:undefined)};commit({...state,preview:q,program:state.autoTake?q:state.program})}
   return <main className="min-h-screen bg-[#0b1018] text-[#e9edf2]">
     <header className="flex h-14 items-center justify-between border-b border-[#29313c] bg-[#111923] px-4">
       <div className="flex items-center gap-3"><div className="flex h-8 w-8 items-center justify-center bg-[#e9a928] text-[#111923]"><Radio size={18}/></div><div><b className="tracking-[.14em]">CRICKET CONTROL</b><p className="text-[10px] text-[#8995a5]">INTERNATIONAL BROADCAST SYSTEM</p></div></div>
@@ -22,8 +26,8 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
     <div className="grid min-h-[calc(100vh-56px)] grid-cols-[minmax(0,1fr)_390px]">
       <section className="min-w-0 border-r border-[#29313c] p-4">
         <div className="mb-4 grid grid-cols-2 gap-3">
-          <Monitor title="PREVIEW" color="#e9a928" cue={state.preview}><ProgramVisual state={state} cue={state.preview}/></Monitor>
-          <Monitor title="PROGRAM" color="#d94f4f" cue={state.program}><ProgramVisual state={state} cue={state.program}/></Monitor>
+          <Monitor title="PREVIEW" color="#e9a928" cue={state.preview}><ProgramVisual state={state} cue={state.preview} playerIndex={playerIndex}/></Monitor>
+          <Monitor title="PROGRAM" color="#d94f4f" cue={state.program}><ProgramVisual state={state} cue={state.program} playerIndex={playerIndex}/></Monitor>
         </div>
         <div className="mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border border-[#29313c] bg-[#111923] p-3">
           <Player title="STRIKER" name={state.striker} stat={`${state.strikerRuns} (${state.strikerBalls})`} active/><button onClick={()=>commit({...state,striker:state.nonStriker,nonStriker:state.striker,strikerRuns:state.nonStrikerRuns,nonStrikerRuns:state.strikerRuns,strikerBalls:state.nonStrikerBalls,nonStrikerBalls:state.strikerBalls})} className="border border-[#394556] p-2" aria-label="Swap batters"><RotateCcw size={16}/></button><Player title="BOWLER" name={state.bowler} stat={`${state.bowlerWickets}-${state.bowlerRuns} · ${overs(state.bowlerBalls)}`}/>
@@ -35,7 +39,7 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
       <aside className="bg-[#0e151f]">
         <nav className="grid grid-cols-3 border-b border-[#29313c]">{(['score','graphics','match'] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={`h-12 text-xs font-bold uppercase tracking-wider ${tab===t?'border-b-2 border-[#e9a928] bg-[#182231] text-white':'text-[#8995a5]'}`}>{t}</button>)}</nav>
         {tab==='score' ? <ScoreControls ball={ball} state={state} commit={commit}/> : null}
-        {tab==='graphics' ? <GraphicsControls state={state} commit={commit} cue={cue}/> : null}
+        {tab==='graphics' ? <GraphicsControls state={state} commit={commit} cue={cue} teams={teams}/> : null}
         {tab==='match' ? <MatchControls state={state} commit={commit}/> : null}
       </aside>
     </div>
@@ -107,16 +111,44 @@ function AnalyticsPanel({state}:{state:MatchState}){
 function Mini({label,value,sub}:{label:string;value:string;sub?:string}){return <div className="bg-[#111923] p-3"><small className="text-[9px] tracking-widest text-[#8995a5]">{label}</small><div className="mt-1 text-xl font-bold">{value}</div>{sub?<small className="text-[9px] text-[#6f7c8c]">{sub}</small>:null}</div>}
 
 const DATA_GRAPHICS=new Set(['PARTNERSHIP','RECENT OVERS','TARGET','SCORECARD'])
-function ProgramVisual({state,cue}:{state:MatchState;cue:GraphicCue}){
+type PlayerIndex=Record<string,{player:Player;team:Team}>
+function ProgramVisual({state,cue,playerIndex}:{state:MatchState;cue:GraphicCue;playerIndex:PlayerIndex}){
+  const isCard=cue?.type==='PLAYER CARD'
   const isData=cue&&DATA_GRAPHICS.has(cue.type)
-  const isBanner=cue&&cue.type!=='SCORE BUG'&&!isData
+  const isBanner=cue&&cue.type!=='SCORE BUG'&&!isData&&!isCard
+  const entry=isCard&&cue?.detail?playerIndex[cue.detail]:undefined
   return <div className="relative flex h-full items-end overflow-hidden bg-[#1b2532] pb-5">
     <div className="absolute inset-0 grid grid-cols-8 opacity-15">{Array.from({length:8}).map((_,i)=><div key={i} className="border-r border-white"/>)}</div>
     {isData?<DataGraphic state={state} type={cue!.type}/>:null}
+    {isCard?<PlayerCard name={cue!.detail??''} entry={entry}/>:null}
     {isBanner?<div className="absolute inset-0 flex items-center justify-center"><div className="bg-[#ec008c] px-8 py-4 text-center text-3xl font-black tracking-wider text-white"><div>{cue!.title}</div>{cue!.detail&&<small className="text-sm">{cue!.detail}</small>}</div></div>:null}
     <ScoreBug state={state}/>
   </div>
 }
+function PlayerCard({name,entry}:{name:string;entry?:{player:Player;team:Team}}){
+  const p=entry?.player; const s=p?.stats
+  const initials=(name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()
+  const accent=entry?.team.color||'#e9a928'
+  return <div className="absolute inset-x-5 bottom-16 animate-fade-up">
+    <div className="flex items-stretch overflow-hidden border-l-4 bg-[#0b1526]/95 text-white shadow-lg" style={{borderColor:accent}}>
+      <div className="flex w-24 shrink-0 items-center justify-center text-3xl font-black text-white" style={{backgroundColor:accent}}>{initials}</div>
+      <div className="min-w-0 flex-1 p-3">
+        <div className="flex items-baseline gap-2">
+          <b className="truncate text-xl tracking-wide">{name||'—'}</b>
+          {p?.jersey?<span className="text-xs text-white/50">#{p.jersey}</span>:null}
+          {p?.captain?<span className="bg-[#e9a928] px-1 text-[9px] font-black text-[#111923]">C</span>:null}
+          {p?.keeper?<span className="bg-[#65c18c] px-1 text-[9px] font-black text-[#111923]">WK</span>:null}
+        </div>
+        <p className="text-[11px] text-white/60">{entry?.team.name??''}{p?` · ${p.role}`:''}{p?.battingStyle?` · ${p.battingStyle}`:''}{p?.bowlingStyle&&p.bowlingStyle!=='None'?` · ${p.bowlingStyle}`:''}</p>
+        {s?<div className="mt-2 grid grid-cols-4 gap-2 border-t border-white/10 pt-2 text-center">
+          <CardStat label="MAT" value={s.matches}/><CardStat label="RUNS" value={s.batRuns}/><CardStat label="AVG" value={s.batAvg}/><CardStat label="SR" value={s.batSR}/>
+          <CardStat label="HS" value={s.highScore}/><CardStat label="100/50" value={`${s.hundreds}/${s.fifties}`}/><CardStat label="WKTS" value={s.wickets}/><CardStat label="BEST" value={s.bestBowling}/>
+        </div>:<p className="mt-2 text-[11px] text-[#e9a928]">No saved profile — load this player&apos;s team to show records.</p>}
+      </div>
+    </div>
+  </div>
+}
+function CardStat({label,value}:{label:string;value:number|string}){return <div><div className="text-sm font-black text-[#e9a928]">{value}</div><div className="text-[8px] tracking-widest text-white/45">{label}</div></div>}
 function DataGraphic({state,type}:{state:MatchState;type:string}){
   const a=analytics(state)
   return <div className="absolute inset-x-6 top-5 bottom-16 flex flex-col justify-center">
@@ -131,8 +163,26 @@ function DataGraphic({state,type}:{state:MatchState;type:string}){
 }
 function Monitor({title,color,children}:{title:string;color:string;cue:GraphicCue;children:React.ReactNode}){return <section className="border border-[#29313c] bg-[#111923]"><div className="flex h-8 items-center justify-between border-b border-[#29313c] px-3 text-[10px] font-bold tracking-[.18em]"><span className="flex items-center gap-2"><Circle size={8} fill={color} color={color}/>{title}</span><Video size={13} className="text-[#8995a5]"/></div><div className="aspect-video">{children}</div></section>}
 function ScoreControls({ball,state,commit}:{ball:(k:BallKind,r:number)=>void;state:MatchState;commit:(s:MatchState)=>void}){return <div className="p-4"><SectionTitle>RUNS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[0,1,2,3,4,5,6].map(n=><button key={n} onClick={()=>ball('run',n)} className={`h-14 border font-bold ${n===4||n===6?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'}`}>{n===0?'DOT':n}</button>)}<button onClick={()=>ball('wicket',0)} className="h-14 border border-[#d94f4f] bg-[#381d24] font-bold text-[#ff7382]">WKT</button></div><SectionTitle>EXTRAS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[['WD','wide'],['NB','no-ball'],['B','bye'],['LB','leg-bye']].map(([l,k])=><button key={l} onClick={()=>ball(k as BallKind, k==='wide'||k==='no-ball'?0:1)} className="h-11 border border-[#394556] bg-[#182231] font-bold">{l}</button>)}</div><div className="grid grid-cols-2 gap-2"><button onClick={()=>commit({...state,freeHit:!state.freeHit})} className={`h-11 border font-bold ${state.freeHit?'border-[#e9a928] bg-[#e9a928] text-[#111923]':'border-[#394556]'}`}>FREE HIT</button><button className="h-11 border border-[#394556] font-bold">EDIT LAST BALL</button></div><div className="mt-4 border border-[#29313c] p-3"><label className="flex items-center justify-between text-xs"><span>AUTO TAKE EVENTS</span><input type="checkbox" checked={state.autoTake} onChange={e=>commit({...state,autoTake:e.target.checked})}/></label></div></div>}
-function GraphicsControls({state,commit,cue}:{state:MatchState;commit:(s:MatchState)=>void;cue:(s:string)=>void}){return <div className="p-4"><SectionTitle>GRAPHICS LIBRARY</SectionTitle><div className="grid grid-cols-2 gap-2 py-3">{graphics.map(g=><button key={g} onClick={()=>cue(g)} className="min-h-11 border border-[#394556] bg-[#182231] px-2 text-xs font-bold">{g}</button>)}</div><div className="sticky bottom-0 grid grid-cols-3 gap-2 bg-[#0e151f] pt-3"><button onClick={()=>commit({...state,preview:null})} className="h-12 border border-[#394556] font-bold">CLEAR PVW</button><button onClick={()=>commit({...state,program:state.preview})} className="h-12 bg-[#d94f4f] font-bold">TAKE</button><button onClick={()=>commit({...state,program:null})} className="h-12 border border-[#d94f4f] text-[#ff7382] font-bold">CLEAR PGM</button></div></div>}
-const teamsFetcher=(url:string)=>fetch(url).then(r=>r.json())
+function GraphicsControls({state,commit,cue,teams}:{state:MatchState;commit:(s:MatchState)=>void;cue:(s:string,detail?:string)=>void;teams:Team[]}){
+  const squadNames=teams.filter(t=>t.shortName===state.batting||t.shortName===state.bowling).flatMap(t=>t.players.map(p=>p.name))
+  const roster=squadNames.length?squadNames:[state.striker,state.nonStriker,state.bowler]
+  const [pick,setPick]=useState(state.striker)
+  return <div className="p-4">
+    <SectionTitle>PLAYER CARD</SectionTitle>
+    <div className="flex gap-2 py-3">
+      <select value={pick} onChange={e=>setPick(e.target.value)} className="h-11 flex-1 border border-[#394556] bg-[#182231] px-2 text-sm text-white">{[...new Set(roster)].filter(Boolean).map(n=><option key={n} value={n}>{n}</option>)}</select>
+      <button onClick={()=>cue('PLAYER CARD',pick)} className="h-11 shrink-0 bg-[#8fb7e6] px-4 text-xs font-bold text-[#111923]">SHOW CARD</button>
+    </div>
+    <div className="grid grid-cols-3 gap-2 pb-3">
+      <button onClick={()=>cue('PLAYER CARD',state.striker)} className="min-h-10 border border-[#394556] bg-[#182231] text-[10px] font-bold">STRIKER</button>
+      <button onClick={()=>cue('PLAYER CARD',state.nonStriker)} className="min-h-10 border border-[#394556] bg-[#182231] text-[10px] font-bold">NON-STRIKER</button>
+      <button onClick={()=>cue('PLAYER CARD',state.bowler)} className="min-h-10 border border-[#394556] bg-[#182231] text-[10px] font-bold">BOWLER</button>
+    </div>
+    <SectionTitle>GRAPHICS LIBRARY</SectionTitle>
+    <div className="grid grid-cols-2 gap-2 py-3">{graphics.filter(g=>g!=='PLAYER CARD').map(g=><button key={g} onClick={()=>cue(g)} className="min-h-11 border border-[#394556] bg-[#182231] px-2 text-xs font-bold">{g}</button>)}</div>
+    <div className="sticky bottom-0 grid grid-cols-3 gap-2 bg-[#0e151f] pt-3"><button onClick={()=>commit({...state,preview:null})} className="h-12 border border-[#394556] font-bold">CLEAR PVW</button><button onClick={()=>commit({...state,program:state.preview})} className="h-12 bg-[#d94f4f] font-bold">TAKE</button><button onClick={()=>commit({...state,program:null})} className="h-12 border border-[#d94f4f] text-[#ff7382] font-bold">CLEAR PGM</button></div>
+  </div>
+}
 function MatchControls({state,commit}:{state:MatchState;commit:(s:MatchState)=>void}){
   const {data:teams=[]}=useSWR<Team[]>('/api/teams',teamsFetcher)
   function loadSquad(field:'batting'|'bowling',team?:Team){
