@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from 'react'
 import useSWR from 'swr'
-import { AlertTriangle, Circle, Cloud, CloudOff, Download, MonitorUp, Radio, Redo2, RotateCcw, Undo2, Users, Video, X } from 'lucide-react'
-import { DISMISSALS, MAX_LEGAL_BALLS_PER_OVER, allowedOnFreeHit, analytics, currentSpellLegalBalls, demoMatch, overs, redoBall, scoreDelivery, scoreWicket, scorecard, undoBall, wouldExceedOver, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type Team, type WicketInfo } from '@/lib/cricket'
+import { AlertTriangle, ArrowLeftRight, Circle, Cloud, CloudOff, Download, MonitorUp, Radio, Redo2, RotateCcw, Undo2, Users, Video, X } from 'lucide-react'
+import { DISMISSALS, MAX_LEGAL_BALLS_PER_OVER, allowedOnFreeHit, analytics, currentInnings, currentSpellLegalBalls, demoMatch, endMatch, inningsStatus, overs, redoBall, resultText, scoreDelivery, scoreWicket, scorecard, startNextInnings, undoBall, wouldExceedOver, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type NextInningsSetup, type Team, type WicketInfo } from '@/lib/cricket'
 import { GraphicOverlay, type PlayerIndex } from './program-graphics'
 import { ScoreBug } from './score-bug'
 
@@ -13,12 +13,16 @@ const teamsFetcher=(url:string)=>fetch(url,{cache:'no-store'}).then(r=>r.json())
 
 export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState }) {
   const [state,setState]=useState(initial); const [saved,setSaved]=useState(true); const [tab,setTab]=useState<'score'|'graphics'|'match'>('score'); const [isPending,startTransition]=useTransition(); const [wicketOpen,setWicketOpen]=useState(false)
-  const [warning,setWarning]=useState<string|null>(null)
+  const [warning,setWarning]=useState<{title:string;message:string}|null>(null)
+  const notify=(title:string,message:string)=>setWarning({title,message})
+  const [inningsOpen,setInningsOpen]=useState(false)
   const {data:teams=[],mutate:refreshTeams}=useSWR<Team[]>('/api/teams',teamsFetcher)
   const playerIndex:PlayerIndex=Object.fromEntries(teams.flatMap(t=>t.players.map(p=>[p.name,{player:p,team:t}] as const)))
   const card=scorecard(state)
   const spellBalls=currentSpellLegalBalls(state)
   const teamOf=(name:string)=>playerIndex[name]?.team.shortName
+  const innings=currentInnings(state)
+  const status=inningsStatus(state)
 
   // Every commit persists the live state and rewrites this match's individual
   // scorecard, so the match database always mirrors the delivery log.
@@ -31,14 +35,24 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
     startTransition(async()=>{
       try{
         await fetch('/api/match',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(next)})
-        await fetch('/api/scorecard',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({matchId:next.id,rows:[...byName.values()]})})
+        await fetch('/api/scorecard',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({matchId:next.id,innings:currentInnings(next),rows:[...byName.values()]})})
         setSaved(true)
       }catch{setSaved(false)}
     })
   }
   function ball(kind:BallKind,runs:number){
+    if(state.matchOver){
+      notify('MATCH OVER','This match has been ended. No further deliveries can be scored.')
+      return
+    }
+    if(status.complete){
+      if(status.targetReached) notify('TARGET REACHED',`${resultText(state)}. End the match from the MATCH tab.`)
+      else if(innings===1) notify('INNINGS COMPLETE',`First innings is complete (${status.allOut?'all out':'overs finished'}). Start the second innings from the MATCH tab.`)
+      else notify('INNINGS COMPLETE',`Second innings is complete (${status.allOut?'all out':'overs finished'}). End the match from the MATCH tab.`)
+      return
+    }
     if(wouldExceedOver(state,kind)){
-      setWarning(`${state.bowler} has already bowled ${MAX_LEGAL_BALLS_PER_OVER} legal deliveries this over. Change the bowler in the MATCH tab before scoring another legal ball. Wides and no-balls are still allowed.`)
+      notify('OVER LIMIT',`${state.bowler} has already bowled ${MAX_LEGAL_BALLS_PER_OVER} legal deliveries this over. Change the bowler in the MATCH tab before scoring another legal ball. Wides and no-balls are still allowed.`)
       return
     }
     if(kind==='wicket'){setWicketOpen(true);return}
@@ -46,16 +60,27 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
   }
   function confirmWicket(info:WicketInfo){commit(scoreWicket(state,info));setWicketOpen(false)}
   function cue(type:string,detail?:string){const q:GraphicCue={type,title:type,detail:detail??(type==='PLAYER CARD'?state.striker:undefined)};commit({...state,preview:q,program:state.autoTake?q:state.program})}
+  function beginNextInnings(setup:NextInningsSetup){
+    const chasing=state.bowling, need=state.runs+1
+    commit(startNextInnings(state,setup))
+    setInningsOpen(false)
+    notify('SECOND INNINGS',`${chasing} need ${need} to win from ${state.maxOvers} overs. Innings 1 figures are stored separately.`)
+  }
+  function finishMatch(){
+    commit(endMatch(state))
+    notify('MATCH ENDED',`${resultText(state)??`${state.batting} ${state.runs}-${state.wickets}`}. Commit the scorecard to career records when ready.`)
+  }
   async function commitCareer(){
     const res=await fetch('/api/records',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({matchId:state.id})})
     const body=await res.json()
-    setWarning(res.ok?`Career records updated for ${body.playersUpdated} player(s) from this match.`:`Could not update records: ${body.error}`)
+    if(res.ok) notify('RECORDS UPDATED',`Career records updated for ${body.playersUpdated} player(s), aggregated across both innings.`)
+    else notify('RECORDS NOT UPDATED',body.error)
     refreshTeams()
   }
   return <main className="min-h-screen bg-[#0b1018] text-[#e9edf2]">
     <header className="flex h-14 items-center justify-between border-b border-[#29313c] bg-[#111923] px-4">
       <div className="flex items-center gap-3"><div className="flex h-8 w-8 items-center justify-center bg-[#e9a928] text-[#111923]"><Radio size={18}/></div><div><b className="tracking-[.14em]">CRICKET CONTROL</b><p className="text-[10px] text-[#8995a5]">INTERNATIONAL BROADCAST SYSTEM</p></div></div>
-      <div className="flex items-center gap-2 text-xs"><span className="border border-[#29313c] px-3 py-2 font-bold">{state.home} v {state.away} · T20</span><span className={`flex items-center gap-2 px-3 py-2 ${saved?'text-[#65c18c]':'text-[#e9a928]'}`}>{saved?<Cloud size={14}/>:<CloudOff size={14}/>} {isPending?'SYNCING':saved?'SAVED':'UNSAVED'}</span><IconButton label="Undo" onClick={()=>commit(undoBall(state))}><Undo2 size={16}/></IconButton><IconButton label="Redo" onClick={()=>commit(redoBall(state))}><Redo2 size={16}/></IconButton><a href="/teams" className="flex items-center gap-2 bg-[#263142] px-3 py-2 font-bold"><Users size={15}/> TEAMS</a><a href="/output" target="_blank" className="flex items-center gap-2 bg-[#263142] px-3 py-2 font-bold"><MonitorUp size={15}/> OUTPUT</a><button onClick={()=>commit({...state,program:null})} className="flex items-center gap-2 bg-[#c64545] px-3 py-2 font-bold"><X size={15}/> CLEAR ALL</button></div>
+      <div className="flex items-center gap-2 text-xs"><span className="border border-[#29313c] px-3 py-2 font-bold">{state.home} v {state.away} · T20</span><span className={`px-3 py-2 font-bold ${state.matchOver?'bg-[#c64545] text-white':innings===2?'bg-[#e9a928] text-[#111923]':'border border-[#29313c]'}`}>{state.matchOver?'MATCH OVER':`INNINGS ${innings}`}</span><span className={`flex items-center gap-2 px-3 py-2 ${saved?'text-[#65c18c]':'text-[#e9a928]'}`}>{saved?<Cloud size={14}/>:<CloudOff size={14}/>} {isPending?'SYNCING':saved?'SAVED':'UNSAVED'}</span><IconButton label="Undo" onClick={()=>commit(undoBall(state))}><Undo2 size={16}/></IconButton><IconButton label="Redo" onClick={()=>commit(redoBall(state))}><Redo2 size={16}/></IconButton><a href="/teams" className="flex items-center gap-2 bg-[#263142] px-3 py-2 font-bold"><Users size={15}/> TEAMS</a><a href="/output" target="_blank" className="flex items-center gap-2 bg-[#263142] px-3 py-2 font-bold"><MonitorUp size={15}/> OUTPUT</a><button onClick={()=>commit({...state,program:null})} className="flex items-center gap-2 bg-[#c64545] px-3 py-2 font-bold"><X size={15}/> CLEAR ALL</button></div>
     </header>
     <div className="grid min-h-[calc(100vh-56px)] grid-cols-[minmax(0,1fr)_390px]">
       <section className="min-w-0 border-r border-[#29313c] p-4">
@@ -67,38 +92,106 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
           <Player title="STRIKER" name={state.striker} stat={`${state.strikerRuns} (${state.strikerBalls})`} active/><button onClick={()=>commit({...state,striker:state.nonStriker,nonStriker:state.striker,strikerRuns:state.nonStrikerRuns,nonStrikerRuns:state.strikerRuns,strikerBalls:state.nonStrikerBalls,nonStrikerBalls:state.strikerBalls})} className="border border-[#394556] p-2" aria-label="Swap batters"><RotateCcw size={16}/></button><Player title="BOWLER" name={state.bowler} stat={`${state.bowlerWickets}-${state.bowlerRuns} · ${overs(state.bowlerBalls)}`}/>
         </div>
         <section className="border border-[#29313c] bg-[#111923]"><SectionTitle>DELIVERY LOG</SectionTitle><div className="flex min-h-20 flex-wrap items-center gap-2 p-3">{state.deliveries.slice(-18).map((d,i)=><div key={d.id} className="flex h-10 min-w-10 flex-col items-center justify-center border border-[#394556] bg-[#182231]"><b className={d.kind==='wicket'?'text-[#e34b62]':d.runs>=4?'text-[#e9a928]':''}>{d.label}</b><small className="text-[8px] text-[#8995a5]">{Math.floor((state.legalBalls-state.deliveries.length+i)/6)+1}</small></div>)}</div></section>
-        <div className="mt-4 grid grid-cols-4 gap-3"><Stat label="SCORE" value={`${state.runs}/${state.wickets}`}/><Stat label="OVERS" value={overs(state.legalBalls)}/><Stat label="RUN RATE" value={state.legalBalls?(state.runs/(state.legalBalls/6)).toFixed(2):'0.00'}/><Stat label="THIS OVER" value={`${spellBalls}/${MAX_LEGAL_BALLS_PER_OVER}`}/></div>
-        <MatchScorecard card={card} onCommit={commitCareer}/>
+        <div className="mt-4 grid grid-cols-5 gap-3"><Stat label="SCORE" value={`${state.runs}/${state.wickets}`}/><Stat label="OVERS" value={`${overs(state.legalBalls)}/${state.maxOvers}`}/><Stat label="RUN RATE" value={state.legalBalls?(state.runs/(state.legalBalls/6)).toFixed(2):'0.00'}/><Stat label="THIS OVER" value={`${spellBalls}/${MAX_LEGAL_BALLS_PER_OVER}`}/><Stat label={innings===2?'NEED':'INNINGS'} value={innings===2&&state.target!==undefined?`${Math.max(0,state.target-state.runs)}`:`${innings}`}/></div>
+        <InningsBanner state={state} status={status} innings={innings}/>
+        <MatchScorecard card={card} onCommit={commitCareer} innings={innings}/>
         <AnalyticsPanel state={state}/>
       </section>
       <aside className="bg-[#0e151f]">
         <nav className="grid grid-cols-3 border-b border-[#29313c]">{(['score','graphics','match'] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={`h-12 text-xs font-bold uppercase tracking-wider ${tab===t?'border-b-2 border-[#e9a928] bg-[#182231] text-white':'text-[#8995a5]'}`}>{t}</button>)}</nav>
         {tab==='score' ? <ScoreControls ball={ball} state={state} commit={commit} teams={teams} spellBalls={spellBalls}/> : null}
         {tab==='graphics' ? <GraphicsControls state={state} commit={commit} cue={cue} teams={teams}/> : null}
-        {tab==='match' ? <MatchControls state={state} commit={commit}/> : null}
+        {tab==='match' ? <MatchControls state={state} commit={commit} innings={innings} status={status} onStartInnings={()=>setInningsOpen(true)} onEndMatch={finishMatch}/> : null}
       </aside>
     </div>
     {wicketOpen ? <WicketDialog state={state} onClose={()=>setWicketOpen(false)} onConfirm={confirmWicket}/> : null}
-    {warning ? <WarningToast message={warning} onDismiss={()=>setWarning(null)}/> : null}
+    {inningsOpen ? <InningsDialog state={state} teams={teams} onClose={()=>setInningsOpen(false)} onConfirm={beginNextInnings}/> : null}
+    {warning ? <WarningToast title={warning.title} message={warning.message} onDismiss={()=>setWarning(null)}/> : null}
   </main>
 }
 
+// Innings context strip: first-innings total once the sides have swapped, plus
+// the live chase equation or the end-of-innings prompt.
+function InningsBanner({state,status,innings}:{state:MatchState;status:ReturnType<typeof inningsStatus>;innings:number}){
+  const a=analytics(state)
+  const done=state.matchOver||status.complete
+  return <section className={`mt-4 border-l-4 bg-[#111923] p-3 ${done?'border-[#d94f4f]':innings===2?'border-[#e9a928]':'border-[#4d5d71]'}`}>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p className="text-[9px] tracking-widest text-[#8995a5]">{innings===2?'SECOND INNINGS — CHASE':'FIRST INNINGS'}</p>
+        <b className="text-lg">{state.batting} {state.runs}-{state.wickets} <span className="text-sm font-normal text-[#8995a5]">({overs(state.legalBalls)})</span></b>
+        {state.innings1?<p className="text-[11px] text-[#8995a5]">{state.innings1.batting} made {state.innings1.runs}-{state.innings1.wickets} ({overs(state.innings1.legalBalls)})</p>:null}
+      </div>
+      {innings===2&&state.target!==undefined&&!done?
+        <p className="text-sm text-[#e9a928]">Need <b>{Math.max(0,state.target-state.runs)}</b> from <b>{status.ballsLeft}</b> balls · RRR <b>{a.requiredRate!==undefined?a.requiredRate.toFixed(2):'—'}</b></p>
+        :null}
+      {state.result?<p className="bg-[#241d0e] px-3 py-1.5 text-sm font-bold text-[#f1ba4b]">{state.result}</p>
+        :status.complete?<p className="text-sm font-bold text-[#ff7382]">{status.targetReached?resultText(state):status.allOut?'ALL OUT':'OVERS COMPLETE'}</p>
+        :null}
+    </div>
+  </section>
+}
+
+// Opening pair and first bowler for the chase. The sides swap automatically.
+function InningsDialog({state,teams,onClose,onConfirm}:{state:MatchState;teams:Team[];onClose:()=>void;onConfirm:(s:NextInningsSetup)=>void}){
+  // The team that bowled the first innings now bats.
+  const batting=teams.find(t=>t.shortName===state.bowling)
+  const bowling=teams.find(t=>t.shortName===state.batting)
+  const batNames=batting?.players.map(p=>p.name).filter(Boolean)??[]
+  const bowlNames=bowling?.players.map(p=>p.name).filter(Boolean)??[]
+  const [striker,setStriker]=useState(batNames[0]??'')
+  const [nonStriker,setNonStriker]=useState(batNames[1]??'')
+  const [bowler,setBowler]=useState(bowling?.players.find(p=>p.role==='bowler'||p.role==='all-rounder')?.name??bowlNames[0]??'')
+  const valid=striker.trim()&&nonStriker.trim()&&bowler.trim()&&striker!==nonStriker
+  const field=(label:string,value:string,set:(v:string)=>void,opts:string[])=>
+    <label className="block text-[10px] font-bold tracking-widest text-[#8995a5]">{label}
+      {opts.length?
+        <select value={value} onChange={e=>set(e.target.value)} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-2 text-sm text-white"><option value="">—</option>{opts.map(n=><option key={n} value={n}>{n}</option>)}</select>
+        :<input value={value} onChange={e=>set(e.target.value)} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/>}
+    </label>
+  return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Start second innings">
+    <div className="w-full max-w-md border border-[#29313c] bg-[#111923]">
+      <div className="flex items-center justify-between border-b border-[#29313c] bg-[#1a2230] px-4 py-3">
+        <b className="tracking-[.14em] text-[#e9a928]">INNINGS BREAK</b>
+        <button onClick={onClose} aria-label="Close" className="text-[#8995a5]"><X size={18}/></button>
+      </div>
+      <div className="p-4">
+        <p className="border-l-4 border-[#e9a928] bg-[#182231] p-3 text-sm">
+          {state.batting} finished on <b>{state.runs}-{state.wickets}</b> ({overs(state.legalBalls)}).<br/>
+          <b className="text-[#e9a928]">{state.bowling} need {state.runs+1} to win</b> from {state.maxOvers} overs.
+        </p>
+        <div className="mt-4 grid gap-3">
+          {field('OPENING STRIKER',striker,setStriker,batNames)}
+          {field('OPENING NON-STRIKER',nonStriker,setNonStriker,batNames)}
+          {field('OPENING BOWLER',bowler,setBowler,bowlNames)}
+        </div>
+        {striker&&striker===nonStriker?<p className="mt-2 text-[11px] text-[#ff7382]">Openers must be two different players.</p>:null}
+        {batNames.length===0?<p className="mt-2 text-[11px] text-[#e9a928]">No saved squad for {state.bowling} — names can be typed in manually.</p>:null}
+      </div>
+      <div className="grid grid-cols-2 gap-2 border-t border-[#29313c] p-4">
+        <button onClick={onClose} className="h-11 border border-[#394556] font-bold">CANCEL</button>
+        <button disabled={!valid} onClick={()=>onConfirm({striker,nonStriker,bowler})} className={`h-11 font-bold ${valid?'bg-[#e9a928] text-[#111923]':'cursor-not-allowed bg-[#3a3625] text-[#7d7660]'}`}>START INNINGS</button>
+      </div>
+    </div>
+  </div>
+}
+
 // Click anywhere on the notification to dismiss it.
-function WarningToast({message,onDismiss}:{message:string;onDismiss:()=>void}){
+function WarningToast({message,title='NOTICE',onDismiss}:{message:string;title?:string;onDismiss:()=>void}){
   return <div role="alert" className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-    <button onClick={onDismiss} className="flex max-w-xl items-start gap-3 border-l-4 border-[#e9a928] bg-[#241d0e] p-4 text-left shadow-xl">
-      <AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#e9a928]"/>
-      <span><b className="block text-sm text-[#f1ba4b]">OVER LIMIT</b><span className="text-xs text-[#d9cfb8]">{message}</span><span className="mt-1 block text-[10px] tracking-widest text-[#8995a5]">CLICK TO DISMISS</span></span>
+  <button onClick={onDismiss} className="flex max-w-xl items-start gap-3 border-l-4 border-[#e9a928] bg-[#241d0e] p-4 text-left shadow-xl">
+  <AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#e9a928]"/>
+  <span><b className="block text-sm text-[#f1ba4b]">{title}</b><span className="text-xs text-[#d9cfb8]">{message}</span><span className="mt-1 block text-[10px] tracking-widest text-[#8995a5]">CLICK TO DISMISS</span></span>
     </button>
   </div>
 }
 
 // Per-match individual figures. These are the numbers stored in the match
 // database, kept separate from each player's all-time career record.
-function MatchScorecard({card,onCommit}:{card:ReturnType<typeof scorecard>;onCommit:()=>void}){
+function MatchScorecard({card,onCommit,innings}:{card:ReturnType<typeof scorecard>;onCommit:()=>void;innings:number}){
   return <section className="mt-4 border border-[#29313c] bg-[#111923]">
     <div className="flex items-center justify-between border-b border-[#29313c] pr-3">
-      <SectionTitle>THIS MATCH — INDIVIDUAL SCORECARD</SectionTitle>
+      <SectionTitle>INNINGS {innings} — INDIVIDUAL SCORECARD</SectionTitle>
       <button onClick={onCommit} className="flex items-center gap-2 bg-[#263142] px-3 py-1.5 text-[10px] font-bold tracking-wider"><Download size={13}/> COMMIT TO CAREER</button>
     </div>
     <div className="grid gap-4 p-3 md:grid-cols-2">
@@ -231,7 +324,7 @@ function GraphicsControls({state,commit,cue,teams}:{state:MatchState;commit:(s:M
     <div className="sticky bottom-0 grid grid-cols-3 gap-2 bg-[#0e151f] pt-3"><button onClick={()=>commit({...state,preview:null})} className="h-12 border border-[#394556] font-bold">CLEAR PVW</button><button onClick={()=>commit({...state,program:state.preview})} className="h-12 bg-[#d94f4f] font-bold">TAKE</button><button onClick={()=>commit({...state,program:null})} className="h-12 border border-[#d94f4f] text-[#ff7382] font-bold">CLEAR PGM</button></div>
   </div>
 }
-function MatchControls({state,commit}:{state:MatchState;commit:(s:MatchState)=>void}){
+function MatchControls({state,commit,innings,status,onStartInnings,onEndMatch}:{state:MatchState;commit:(s:MatchState)=>void;innings:number;status:ReturnType<typeof inningsStatus>;onStartInnings:()=>void;onEndMatch:()=>void}){
   const {data:teams=[]}=useSWR<Team[]>('/api/teams',teamsFetcher)
   function loadSquad(field:'batting'|'bowling',team?:Team){
     if(!team)return
@@ -264,7 +357,16 @@ function MatchControls({state,commit}:{state:MatchState;commit:(s:MatchState)=>v
       </label>
     })}
     <label className="mt-3 block text-[10px] font-bold text-[#8995a5]">MAX OVERS<input type="number" value={state.maxOvers} onChange={e=>commit({...state,maxOvers:Number(e.target.value)})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label>
-    <div className="mt-5 grid gap-2"><button className="flex h-11 items-center justify-center gap-2 bg-[#e9a928] font-bold text-[#111923]"><Download size={15}/> START NEXT INNINGS</button><button className="h-11 border border-[#d94f4f] font-bold text-[#ff7382]">END MATCH</button></div>
+    <SectionTitle>INNINGS</SectionTitle>
+    <div className="mt-3 grid gap-2">
+      {innings===1?
+        <>
+          <p className="text-[11px] text-[#8995a5]">{status.complete?`First innings complete (${status.allOut?'all out':'overs finished'}). Swap the sides to begin the chase.`:`Innings 1 in progress — ${overs(state.legalBalls)}/${state.maxOvers} overs, ${status.wicketsLeft} wickets left. You can close it early.`}</p>
+          <button onClick={onStartInnings} disabled={state.matchOver} className={`flex h-11 items-center justify-center gap-2 font-bold ${state.matchOver?'cursor-not-allowed bg-[#3a3625] text-[#7d7660]':'bg-[#e9a928] text-[#111923]'}`}><ArrowLeftRight size={15}/> START SECOND INNINGS</button>
+        </>
+        :<p className="text-[11px] text-[#8995a5]">{state.matchOver?`Match ended — ${state.result}`:`Chasing ${state.target} · ${state.batting} need ${Math.max(0,(state.target??0)-state.runs)} from ${status.ballsLeft} balls.`}</p>}
+      <button onClick={onEndMatch} disabled={state.matchOver} className={`h-11 border font-bold ${state.matchOver?'cursor-not-allowed border-[#3a3625] text-[#7d7660]':'border-[#d94f4f] text-[#ff7382]'}`}>{state.matchOver?'MATCH ENDED':'END MATCH'}</button>
+    </div>
   </div>
 }
 function SectionTitle({children}:{children:React.ReactNode}){return <h2 className="border-b border-[#29313c] px-3 py-2 text-[10px] font-bold tracking-[.18em] text-[#8995a5]">{children}</h2>}

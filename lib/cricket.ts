@@ -60,6 +60,13 @@ export type WicketInfo = {
   newBatter: string
 }
 
+// Summary of a completed innings, retained so the second innings can show the
+// target, the innings-break graphic, and the final result.
+export type InningsSummary = {
+  innings: number; batting: string; bowling: string
+  runs: number; wickets: number; legalBalls: number
+}
+
 export type MatchState = {
   id: string; home: string; away: string; batting: string; bowling: string
   runs: number; wickets: number; legalBalls: number; maxOvers: number; target?: number
@@ -68,6 +75,79 @@ export type MatchState = {
   bowlerRuns: number; bowlerWickets: number; bowlerBalls: number
   deliveries: Delivery[]; undo: Delivery[]; freeHit: boolean; autoTake: boolean
   preview: GraphicCue; program: GraphicCue
+  // Innings 1 by default. Older persisted states omit these, so always read
+  // them through the `currentInnings` / `completedInnings` helpers below.
+  innings?: number
+  innings1?: InningsSummary
+  result?: string
+  matchOver?: boolean
+}
+
+export const MAX_WICKETS = 10
+export const currentInnings = (s: MatchState) => s.innings ?? 1
+export const completedInnings = (s: MatchState) => (s.innings1 ? [s.innings1] : [])
+
+export type InningsStatus = {
+  allOut: boolean; oversDone: boolean; targetReached: boolean
+  complete: boolean; ballsLeft: number; wicketsLeft: number
+}
+
+// Whether the innings in progress has ended under the limited-overs rules.
+export function inningsStatus(s: MatchState): InningsStatus {
+  const allOut = s.wickets >= MAX_WICKETS
+  const oversDone = s.legalBalls >= s.maxOvers * 6
+  const targetReached = currentInnings(s) === 2 && s.target !== undefined && s.runs >= s.target
+  return {
+    allOut, oversDone, targetReached,
+    complete: allOut || oversDone || targetReached,
+    ballsLeft: Math.max(0, s.maxOvers * 6 - s.legalBalls),
+    wicketsLeft: Math.max(0, MAX_WICKETS - s.wickets),
+  }
+}
+
+// Result text in standard cricket phrasing, from the chasing side's position.
+export function resultText(s: MatchState): string | undefined {
+  if (currentInnings(s) !== 2 || s.target === undefined) return undefined
+  const st = inningsStatus(s)
+  if (s.runs >= s.target) return `${s.batting} won by ${st.wicketsLeft} wicket${st.wicketsLeft === 1 ? '' : 's'}`
+  if (!st.complete) return undefined
+  if (s.runs === s.target - 1) return 'Match tied'
+  return `${s.bowling} won by ${s.target - 1 - s.runs} run${s.target - 1 - s.runs === 1 ? '' : 's'}`
+}
+
+export type NextInningsSetup = { striker: string; nonStriker: string; bowler: string }
+
+// Close the first innings and open the second: sides swap, the chase target is
+// set, and all live figures reset. The completed innings is kept as a summary
+// and its per-player rows stay under innings 1 in the match database.
+export function startNextInnings(s: MatchState, setup: NextInningsSetup): MatchState {
+  if (currentInnings(s) !== 1) return s
+  const summary: InningsSummary = {
+    innings: 1, batting: s.batting, bowling: s.bowling,
+    runs: s.runs, wickets: s.wickets, legalBalls: s.legalBalls,
+  }
+  const cue: GraphicCue = {
+    type: 'INNINGS BREAK', title: 'INNINGS BREAK',
+    detail: `${s.batting} ${s.runs}-${s.wickets} (${overs(s.legalBalls)}) · ${s.bowling} need ${s.runs + 1}`,
+  }
+  return {
+    ...s,
+    innings: 2, innings1: summary, target: s.runs + 1,
+    batting: s.bowling, bowling: s.batting,
+    runs: 0, wickets: 0, legalBalls: 0,
+    striker: setup.striker, nonStriker: setup.nonStriker, bowler: setup.bowler,
+    strikerRuns: 0, strikerBalls: 0, nonStrikerRuns: 0, nonStrikerBalls: 0,
+    bowlerRuns: 0, bowlerWickets: 0, bowlerBalls: 0,
+    deliveries: [], undo: [], freeHit: false,
+    result: undefined, matchOver: false,
+    preview: cue, program: s.autoTake ? cue : s.program,
+  }
+}
+
+export function endMatch(s: MatchState): MatchState {
+  const result = resultText(s) ?? `${s.batting} ${s.runs}-${s.wickets} (${overs(s.legalBalls)})`
+  const cue: GraphicCue = { type: 'RESULT', title: 'RESULT', detail: result }
+  return { ...s, matchOver: true, result, preview: cue, program: s.autoTake ? cue : s.program }
 }
 
 // Dismissal metadata. `bowler` = credited to the bowler. `runOut` = fielding run out

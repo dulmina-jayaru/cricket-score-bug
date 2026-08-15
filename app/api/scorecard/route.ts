@@ -5,14 +5,18 @@ export const dynamic = 'force-dynamic'
 
 // Per-match scorecard: only this match's figures for each player who played.
 export async function GET(request: Request) {
-  const matchId = new URL(request.url).searchParams.get('matchId')
+  const params = new URL(request.url).searchParams
+  const matchId = params.get('matchId')
   if (!matchId) return NextResponse.json({ error: 'Missing matchId.' }, { status: 400 })
+  // Omit `innings` to get every innings of the match.
+  const innings = params.get('innings')
   const result = await pool.query(
     `SELECT player_name, team, innings, bat_runs, bat_balls, fours, sixes, out_desc,
             bowl_balls, bowl_runs, bowl_wickets
-     FROM broadcast_scorecards WHERE match_id = $1 AND innings = 1
-     ORDER BY bat_runs DESC, bowl_wickets DESC`,
-    [matchId]
+     FROM broadcast_scorecards
+     WHERE match_id = $1 AND ($2::int IS NULL OR innings = $2::int)
+     ORDER BY innings ASC, bat_runs DESC, bowl_wickets DESC`,
+    [matchId, innings ? Number(innings) : null]
   )
   return NextResponse.json(result.rows)
 }

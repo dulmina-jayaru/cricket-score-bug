@@ -57,17 +57,29 @@ function merge(prev: Stats, m: MatchRow): Stats {
   }
 }
 
-// Folds a completed match's scorecard into every matching player's all-time record.
+// Folds a completed match into every matching player's all-time record. Figures
+// are aggregated across BOTH innings first, because a match is a single career
+// appearance no matter how many innings a player featured in.
+const FULL_MATCH = 0
+
 export async function POST(request: Request) {
-  const { matchId, innings = 1 } = (await request.json()) as { matchId?: string; innings?: number }
+  const { matchId } = (await request.json()) as { matchId?: string }
   if (!matchId) return NextResponse.json({ error: 'Missing matchId.' }, { status: 400 })
+  const innings = FULL_MATCH
 
   const client = await pool.connect()
   try {
     const { rows: cards } = await client.query<MatchRow>(
-      `SELECT player_name, bat_runs, bat_balls, out_desc, bowl_balls, bowl_runs, bowl_wickets
-       FROM broadcast_scorecards WHERE match_id = $1 AND innings = $2`,
-      [matchId, innings]
+      `SELECT player_name,
+              SUM(bat_runs)::int     AS bat_runs,
+              SUM(bat_balls)::int    AS bat_balls,
+              SUM(bowl_balls)::int   AS bowl_balls,
+              SUM(bowl_runs)::int    AS bowl_runs,
+              SUM(bowl_wickets)::int AS bowl_wickets,
+              MAX(out_desc)          AS out_desc
+       FROM broadcast_scorecards WHERE match_id = $1
+       GROUP BY player_name`,
+      [matchId]
     )
     if (cards.length === 0) return NextResponse.json({ error: 'No match scorecard to commit.' }, { status: 400 })
 
@@ -78,7 +90,7 @@ export async function POST(request: Request) {
 
     await client.query('BEGIN')
 
-    // The ledger makes this endpoint idempotent: an innings can only ever be
+    // The ledger makes this endpoint idempotent: a match can only ever be
     // folded into career records once, so a double click cannot double-count.
     const claim = await client.query(
       'INSERT INTO broadcast_record_commits (match_id, innings) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING match_id',
@@ -87,7 +99,7 @@ export async function POST(request: Request) {
     if (claim.rowCount === 0) {
       await client.query('ROLLBACK')
       return NextResponse.json(
-        { error: 'This innings has already been committed to career records.' },
+        { error: 'This match has already been committed to career records.' },
         { status: 409 }
       )
     }
