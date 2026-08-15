@@ -51,7 +51,8 @@ function merge(prev: Stats, m: MatchRow): Stats {
     wickets,
     bowlAvg: wickets > 0 ? round(conceded / wickets) : 0,
     economy: ballsBowled > 0 ? round(conceded / (ballsBowled / 6)) : 0,
-    bestBowling: m.bowl_balls > 0 && better ? `${m.bowl_wickets}/${m.bowl_runs}` : s.bestBowling,
+    // A wicketless spell never becomes a "best bowling" figure.
+    bestBowling: m.bowl_wickets > 0 && better ? `${m.bowl_wickets}/${m.bowl_runs}` : s.bestBowling,
     fiveWickets: s.fiveWickets + (m.bowl_wickets >= 5 ? 1 : 0),
   }
 }
@@ -76,6 +77,21 @@ export async function POST(request: Request) {
     )
 
     await client.query('BEGIN')
+
+    // The ledger makes this endpoint idempotent: an innings can only ever be
+    // folded into career records once, so a double click cannot double-count.
+    const claim = await client.query(
+      'INSERT INTO broadcast_record_commits (match_id, innings) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING match_id',
+      [matchId, innings]
+    )
+    if (claim.rowCount === 0) {
+      await client.query('ROLLBACK')
+      return NextResponse.json(
+        { error: 'This innings has already been committed to career records.' },
+        { status: 409 }
+      )
+    }
+
     let updated = 0
     for (const team of teams) {
       const players = team.players ?? []
