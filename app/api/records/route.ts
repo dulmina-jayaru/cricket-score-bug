@@ -1,0 +1,104 @@
+import { NextResponse } from 'next/server'
+import { pool } from '@/lib/db'
+
+export const dynamic = 'force-dynamic'
+
+type Stats = {
+  matches: number
+  batRuns: number; batAvg: number; batSR: number; hundreds: number; fifties: number; highScore: number
+  wickets: number; bowlAvg: number; economy: number; bestBowling: string; fiveWickets: number
+}
+type MatchRow = {
+  player_name: string; bat_runs: number; bat_balls: number; out_desc: string | null
+  bowl_balls: number; bowl_runs: number; bowl_wickets: number
+}
+
+const base: Stats = {
+  matches: 0, batRuns: 0, batAvg: 0, batSR: 0, hundreds: 0, fifties: 0, highScore: 0,
+  wickets: 0, bowlAvg: 0, economy: 0, bestBowling: '-', fiveWickets: 0,
+}
+const round = (n: number) => Number(n.toFixed(2))
+
+// Career figures store averages rather than raw denominators, so the prior
+// denominators are reconstructed from them before folding in the new match.
+function merge(prev: Stats, m: MatchRow): Stats {
+  const s = { ...base, ...prev }
+  const priorOuts = s.batAvg > 0 ? s.batRuns / s.batAvg : 0
+  const priorBallsFaced = s.batSR > 0 ? (s.batRuns / s.batSR) * 100 : 0
+  const priorConceded = s.wickets > 0 && s.bowlAvg > 0 ? s.wickets * s.bowlAvg : 0
+  const priorBallsBowled = s.economy > 0 ? (priorConceded / s.economy) * 6 : 0
+
+  const batRuns = s.batRuns + m.bat_runs
+  const outs = priorOuts + (m.out_desc ? 1 : 0)
+  const ballsFaced = priorBallsFaced + m.bat_balls
+  const wickets = s.wickets + m.bowl_wickets
+  const conceded = priorConceded + m.bowl_runs
+  const ballsBowled = priorBallsBowled + m.bowl_balls
+
+  const [bestW, bestR] = s.bestBowling && s.bestBowling.includes('/')
+    ? s.bestBowling.split('/').map(Number)
+    : [-1, Infinity]
+  const better = m.bowl_wickets > bestW || (m.bowl_wickets === bestW && m.bowl_runs < bestR)
+
+  return {
+    matches: s.matches + 1,
+    batRuns,
+    batAvg: outs > 0 ? round(batRuns / outs) : batRuns > 0 ? round(batRuns) : 0,
+    batSR: ballsFaced > 0 ? round((batRuns / ballsFaced) * 100) : 0,
+    hundreds: s.hundreds + (m.bat_runs >= 100 ? 1 : 0),
+    fifties: s.fifties + (m.bat_runs >= 50 && m.bat_runs < 100 ? 1 : 0),
+    highScore: Math.max(s.highScore, m.bat_runs),
+    wickets,
+    bowlAvg: wickets > 0 ? round(conceded / wickets) : 0,
+    economy: ballsBowled > 0 ? round(conceded / (ballsBowled / 6)) : 0,
+    bestBowling: m.bowl_balls > 0 && better ? `${m.bowl_wickets}/${m.bowl_runs}` : s.bestBowling,
+    fiveWickets: s.fiveWickets + (m.bowl_wickets >= 5 ? 1 : 0),
+  }
+}
+
+// Folds a completed match's scorecard into every matching player's all-time record.
+export async function POST(request: Request) {
+  const { matchId, innings = 1 } = (await request.json()) as { matchId?: string; innings?: number }
+  if (!matchId) return NextResponse.json({ error: 'Missing matchId.' }, { status: 400 })
+
+  const client = await pool.connect()
+  try {
+    const { rows: cards } = await client.query<MatchRow>(
+      `SELECT player_name, bat_runs, bat_balls, out_desc, bowl_balls, bowl_runs, bowl_wickets
+       FROM broadcast_scorecards WHERE match_id = $1 AND innings = $2`,
+      [matchId, innings]
+    )
+    if (cards.length === 0) return NextResponse.json({ error: 'No match scorecard to commit.' }, { status: 400 })
+
+    const byName = new Map(cards.map((c) => [c.player_name.trim().toLowerCase(), c]))
+    const { rows: teams } = await client.query<{ id: string; players: { name: string; stats?: Stats }[] }>(
+      'SELECT id, players FROM broadcast_teams'
+    )
+
+    await client.query('BEGIN')
+    let updated = 0
+    for (const team of teams) {
+      const players = team.players ?? []
+      let touched = false
+      const next = players.map((p) => {
+        const m = byName.get((p.name ?? '').trim().toLowerCase())
+        if (!m) return p
+        touched = true
+        updated++
+        return { ...p, stats: merge({ ...base, ...p.stats }, m) }
+      })
+      if (touched) {
+        await client.query('UPDATE broadcast_teams SET players = $1, updated_at = now() WHERE id = $2', [
+          JSON.stringify(next), team.id,
+        ])
+      }
+    }
+    await client.query('COMMIT')
+    return NextResponse.json({ ok: true, playersUpdated: updated })
+  } catch (error) {
+    await client.query('ROLLBACK')
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 })
+  } finally {
+    client.release()
+  }
+}

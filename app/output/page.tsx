@@ -2,11 +2,41 @@
 
 import useSWR from 'swr'
 import { ScoreBug } from '@/components/score-bug'
-import { demoMatch, type MatchState } from '@/lib/cricket'
+import { GraphicOverlay, type PlayerIndex } from '@/components/program-graphics'
+import { demoMatch, type MatchState, type Team } from '@/lib/cricket'
 
-const fetcher=(url:string)=>fetch(url).then(r=>r.json())
-export default function OutputPage(){
-  const {data}=useSWR<MatchState>('/api/match',fetcher,{refreshInterval:1000,fallbackData:demoMatch})
-  if(!data) return null
-  return <main className="relative flex min-h-screen items-end bg-[#182231] pb-10"><div className="w-full">{data.program&&data.program.type!=='SCORE BUG'?<div className="absolute inset-0 flex items-center justify-center"><div className="bg-bug-magenta px-14 py-7 text-center font-condensed text-6xl font-black text-white"><div>{data.program.title}</div>{data.program.detail&&<div className="mt-2 text-xl">{data.program.detail}</div>}</div></div>:null}<ScoreBug state={data}/></div></main>
+// Always bypass every cache layer: this feed must reflect the console instantly.
+const fetcher = (url: string) =>
+  fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } }).then((r) => r.json())
+
+export default function OutputPage() {
+  const { data, error } = useSWR<MatchState>('/api/match', fetcher, {
+    refreshInterval: 500,
+    revalidateOnFocus: true,
+    revalidateOnReconnect: true,
+    keepPreviousData: true,
+    fallbackData: demoMatch,
+  })
+  const { data: teams = [] } = useSWR<Team[]>('/api/teams', fetcher, { refreshInterval: 15000 })
+
+  const state = data ?? demoMatch
+  const playerIndex: PlayerIndex = Object.fromEntries(
+    teams.flatMap((t) => t.players.map((p) => [p.name, { player: p, team: t }] as const))
+  )
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-[#182231]">
+      {error ? (
+        <p className="absolute left-4 top-4 z-20 bg-[#d94f4f] px-3 py-1 text-xs font-bold text-white">
+          OUTPUT OFFLINE — RETRYING
+        </p>
+      ) : null}
+      <div className="absolute inset-0">
+        <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} />
+      </div>
+      <div className="absolute inset-x-0 bottom-[4%]">
+        <ScoreBug state={state} />
+      </div>
+    </main>
+  )
 }

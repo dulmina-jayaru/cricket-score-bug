@@ -2,9 +2,15 @@ import { NextResponse } from 'next/server'
 import { pool } from '@/lib/db'
 import { demoMatch } from '@/lib/cricket'
 
+// The output feed polls this route, so it must never be cached at any layer.
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 export async function GET() {
   const result = await pool.query('SELECT state FROM broadcast_matches WHERE id = $1', [demoMatch.id])
-  return NextResponse.json(result.rows[0]?.state ?? demoMatch)
+  return NextResponse.json(result.rows[0]?.state ?? demoMatch, {
+    headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
+  })
 }
 
 export async function PUT(request: Request) {

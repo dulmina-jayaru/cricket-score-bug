@@ -1,0 +1,148 @@
+'use client'
+
+import { analytics, overs, scorecard, type GraphicCue, type MatchState, type Player, type Team } from '@/lib/cricket'
+
+export type PlayerIndex = Record<string, { player: Player; team: Team }>
+
+const DATA_GRAPHICS = new Set(['PARTNERSHIP', 'RECENT OVERS', 'TARGET', 'SCORECARD', 'BATTING CARD', 'BOWLING CARD'])
+
+// Single source of truth for every on-air graphic, shared by the console
+// monitors and the clean /output feed so the two can never drift apart.
+export function GraphicOverlay({ state, cue, playerIndex = {} }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex }) {
+  if (!cue || cue.type === 'SCORE BUG') return null
+  if (cue.type === 'PLAYER CARD') {
+    return <PlayerCard name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} />
+  }
+  if (DATA_GRAPHICS.has(cue.type)) return <DataGraphic state={state} type={cue.type} />
+  return (
+    <div className="absolute inset-0 flex items-center justify-center">
+      <div className="animate-fade-up bg-bug-magenta px-8 py-4 text-center text-3xl font-black tracking-wider text-white">
+        <div>{cue.title}</div>
+        {cue.detail ? <div className="mt-1 text-sm">{cue.detail}</div> : null}
+      </div>
+    </div>
+  )
+}
+
+function PlayerCard({ name, entry }: { name: string; entry?: { player: Player; team: Team } }) {
+  const p = entry?.player
+  const s = p?.stats
+  const initials = (name || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  const accent = entry?.team.color || '#e9a928'
+  return (
+    <div className="absolute inset-x-[3%] bottom-[22%] animate-fade-up">
+      <div className="flex items-stretch overflow-hidden border-l-4 bg-[#0b1526]/95 text-white shadow-lg" style={{ borderColor: accent }}>
+        <div className="flex w-[12%] min-w-16 shrink-0 items-center justify-center text-[1.6vw] font-black" style={{ backgroundColor: accent }}>{initials}</div>
+        <div className="min-w-0 flex-1 p-3">
+          <div className="flex items-baseline gap-2">
+            <b className="truncate text-[1.4vw] tracking-wide">{name || '—'}</b>
+            {p?.jersey ? <span className="text-[0.7vw] text-white/50">#{p.jersey}</span> : null}
+            {p?.captain ? <span className="bg-[#e9a928] px-1 text-[0.55vw] font-black text-[#111923]">C</span> : null}
+            {p?.keeper ? <span className="bg-[#65c18c] px-1 text-[0.55vw] font-black text-[#111923]">WK</span> : null}
+          </div>
+          <p className="text-[0.75vw] text-white/60">
+            {entry?.team.name ?? ''}{p ? ` · ${p.role}` : ''}{p?.battingStyle ? ` · ${p.battingStyle}` : ''}
+            {p?.bowlingStyle && p.bowlingStyle !== 'None' ? ` · ${p.bowlingStyle}` : ''}
+          </p>
+          {s ? (
+            <div className="mt-2 grid grid-cols-4 gap-2 border-t border-white/10 pt-2 text-center">
+              <CardStat label="MAT" value={s.matches} /><CardStat label="RUNS" value={s.batRuns} />
+              <CardStat label="AVG" value={s.batAvg} /><CardStat label="SR" value={s.batSR} />
+              <CardStat label="HS" value={s.highScore} /><CardStat label="100/50" value={`${s.hundreds}/${s.fifties}`} />
+              <CardStat label="WKTS" value={s.wickets} /><CardStat label="BEST" value={s.bestBowling} />
+            </div>
+          ) : (
+            <p className="mt-2 text-[0.75vw] text-[#e9a928]">No saved profile — load this player&apos;s team to show records.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+function CardStat({ label, value }: { label: string; value: number | string }) {
+  return <div><div className="text-[0.95vw] font-black text-[#e9a928]">{value}</div><div className="text-[0.5vw] tracking-widest text-white/45">{label}</div></div>
+}
+
+function DataGraphic({ state, type }: { state: MatchState; type: string }) {
+  const a = analytics(state)
+  const card = scorecard(state)
+  const maxOver = Math.max(6, ...a.perOver.map((x) => x.runs))
+  return (
+    <div className="absolute inset-x-[4%] top-[6%] bottom-[22%] flex animate-fade-up flex-col justify-center">
+      <div className="border-l-4 border-bug-orange bg-[#0f1a2e]/95 p-[1.2vw] text-white">
+        <div className="mb-2 flex items-center gap-2">
+          <span className="bg-bug-orange px-2 py-0.5 text-[0.6vw] font-black tracking-widest text-[#111923]">{type}</span>
+          <b className="text-[0.8vw] tracking-wide">{state.bowling} v {state.batting}</b>
+        </div>
+
+        {type === 'PARTNERSHIP' ? (
+          <div className="flex items-end justify-between">
+            <div><p className="text-[1.4vw] font-black">{a.partnershipNames[0]} &amp; {a.partnershipNames[1]}</p><p className="text-[0.7vw] text-white/60">CURRENT PARTNERSHIP</p></div>
+            <b className="text-[2.2vw] text-bug-gold">{a.partnershipRuns}<small className="text-[1vw] text-white/70"> ({a.partnershipBalls})</small></b>
+          </div>
+        ) : null}
+
+        {type === 'TARGET' ? (
+          <div className="flex items-end justify-between">
+            <div><p className="text-[0.7vw] text-white/60">{state.batting} NEED</p><p className="text-[2.2vw] font-black text-bug-gold">{a.runsNeeded ?? '—'}<small className="text-[1vw] text-white/70"> runs</small></p></div>
+            <div className="text-right"><p className="text-[0.7vw] text-white/60">FROM</p><p className="text-[1.4vw] font-black">{a.ballsLeft} balls</p><p className="text-[0.7vw] text-white/60">REQ {a.requiredRate !== undefined ? a.requiredRate.toFixed(2) : '—'} · PROJ {a.projected}</p></div>
+          </div>
+        ) : null}
+
+        {type === 'RECENT OVERS' ? (
+          <div>
+            <p className="mb-2 text-[0.7vw] text-white/60">RUNS PER OVER (LAST 8)</p>
+            <div className="flex h-[6vw] items-end gap-1.5">
+              {a.perOver.slice(-8).map((o) => (
+                <div key={o.over} className="flex flex-1 flex-col items-center justify-end gap-1">
+                  <b className="text-[0.6vw] text-bug-gold">{o.runs}</b>
+                  <div className={`w-full ${o.wickets ? 'bg-[#d94f4f]' : 'bg-bug-gold'}`} style={{ height: `${(o.runs / maxOver) * 100}%`, minHeight: 3 }} />
+                  <small className="text-[0.55vw] text-white/50">{o.over}</small>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {type === 'SCORECARD' ? (
+          <div className="flex items-center justify-between">
+            <div><p className="text-[1.8vw] font-black">{state.batting} {state.runs}-{state.wickets}</p><p className="text-[0.7vw] text-white/60">{overs(state.legalBalls)} OVERS · RR {(state.legalBalls ? state.runs / (state.legalBalls / 6) : 0).toFixed(2)}</p></div>
+            <div className="text-right text-[0.7vw]"><p>EXTRAS {a.extras.total}</p><p className="text-white/60">wd {a.extras.wides} · nb {a.extras.noballs} · b {a.extras.byes} · lb {a.extras.legbyes}</p><p className="text-white/60">PROJ {a.projected}</p></div>
+          </div>
+        ) : null}
+
+        {type === 'BATTING CARD' ? (
+          <table className="w-full text-[0.75vw]">
+            <thead><tr className="text-left text-white/50"><th className="font-normal">BATTER</th><th className="w-[10%] text-right font-normal">R</th><th className="w-[10%] text-right font-normal">B</th><th className="w-[8%] text-right font-normal">4s</th><th className="w-[8%] text-right font-normal">6s</th><th className="w-[14%] text-right font-normal">SR</th></tr></thead>
+            <tbody>
+              {card.batters.slice(0, 7).map((b) => (
+                <tr key={b.name} className="border-t border-white/10">
+                  <td className="py-0.5">{b.name}{b.onStrike && b.batting ? <span className="text-bug-gold"> *</span> : null}{b.out ? <span className="ml-1 text-white/45">{b.out}</span> : null}</td>
+                  <td className="text-right font-bold">{b.runs}</td><td className="text-right">{b.balls}</td>
+                  <td className="text-right">{b.fours}</td><td className="text-right">{b.sixes}</td>
+                  <td className="text-right text-bug-gold">{b.strikeRate.toFixed(1)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+
+        {type === 'BOWLING CARD' ? (
+          <table className="w-full text-[0.75vw]">
+            <thead><tr className="text-left text-white/50"><th className="font-normal">BOWLER</th><th className="w-[12%] text-right font-normal">O</th><th className="w-[12%] text-right font-normal">R</th><th className="w-[12%] text-right font-normal">W</th><th className="w-[14%] text-right font-normal">ECON</th></tr></thead>
+            <tbody>
+              {card.bowlers.slice(0, 7).map((b) => (
+                <tr key={b.name} className="border-t border-white/10">
+                  <td className="py-0.5">{b.name}{b.bowling ? <span className="text-bug-gold"> *</span> : null}</td>
+                  <td className="text-right">{b.overs}</td><td className="text-right">{b.runs}</td>
+                  <td className="text-right font-bold">{b.wickets}</td>
+                  <td className="text-right text-bug-gold">{b.economy.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+      </div>
+    </div>
+  )
+}

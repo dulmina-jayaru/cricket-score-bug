@@ -1,5 +1,6 @@
-'use client'
-
+// Shared, environment-agnostic match engine. This module must NOT be marked
+// 'use client': the API routes import demoMatch, and a client-only module would
+// hand them a non-serializable client reference instead of the real object.
 export type BallKind = 'run' | 'wide' | 'no-ball' | 'bye' | 'leg-bye' | 'wicket'
 export type DismissalKind =
   | 'bowled' | 'caught' | 'caught-behind' | 'caught-bowled' | 'lbw'
@@ -257,7 +258,139 @@ export function analytics(state: MatchState): Analytics {
   }
 }
 
+export type BatterCard = {
+  name: string; runs: number; balls: number; fours: number; sixes: number
+  strikeRate: number; out?: string; onStrike?: boolean; batting: boolean
+}
+export type BowlerCard = {
+  name: string; balls: number; runs: number; wickets: number
+  overs: string; economy: number; maidens: number; bowling: boolean
+}
+export type Scorecard = { batters: BatterCard[]; bowlers: BowlerCard[] }
+
+// Per-match scorecard derived entirely from the delivery log, so it can never
+// desync from the live score and is safe to rebuild after an undo.
+export function scorecard(state: MatchState): Scorecard {
+  const batters = new Map<string, BatterCard>()
+  const bowlers = new Map<string, BowlerCard & { overRuns: number; overBalls: number }>()
+
+  const bat = (name: string) => {
+    let b = batters.get(name)
+    if (!b) { b = { name, runs: 0, balls: 0, fours: 0, sixes: 0, strikeRate: 0, batting: false }; batters.set(name, b) }
+    return b
+  }
+  const bowl = (name: string) => {
+    let b = bowlers.get(name)
+    if (!b) { b = { name, balls: 0, runs: 0, wickets: 0, overs: '0.0', economy: 0, maidens: 0, bowling: false, overRuns: 0, overBalls: 0 }; bowlers.set(name, b) }
+    return b
+  }
+
+  for (const d of state.deliveries) {
+    const b = bat(d.batter)
+    // Byes / leg-byes / wides are never credited to the batter.
+    if (d.kind === 'run' || d.kind === 'wicket') b.runs += d.runs
+    if (d.legal) b.balls++
+    if (d.kind === 'run' && d.runs === 4) b.fours++
+    if (d.kind === 'run' && d.runs === 6) b.sixes++
+
+    const w = bowl(d.bowler)
+    if (d.legal) { w.balls++; w.overBalls++ }
+    // Byes and leg-byes are not charged to the bowler.
+    if (d.kind !== 'bye' && d.kind !== 'leg-bye') { w.runs += d.runs; w.overRuns += d.runs }
+    if (d.kind === 'wicket' && d.dismissal && dismissalMeta(d.dismissal).bowler) w.wickets++
+    if (w.overBalls === 6) {
+      if (w.overRuns === 0) w.maidens++
+      w.overRuns = 0; w.overBalls = 0
+    }
+
+    if (d.kind === 'wicket' && d.batterOut) bat(d.batterOut).out = dismissalText(d)
+  }
+
+  // Make sure the players currently in the middle always appear.
+  for (const n of [state.striker, state.nonStriker]) if (n) bat(n)
+  if (state.bowler) bowl(state.bowler)
+
+  const batList = [...batters.values()].map((b) => ({
+    ...b,
+    strikeRate: b.balls ? Number(((b.runs / b.balls) * 100).toFixed(2)) : 0,
+    onStrike: b.name === state.striker,
+    batting: !b.out && (b.name === state.striker || b.name === state.nonStriker),
+  }))
+  const bowlList = [...bowlers.values()].map(({ overRuns: _r, overBalls: _b, ...w }) => ({
+    ...w,
+    overs: overs(w.balls),
+    economy: w.balls ? Number((w.runs / (w.balls / 6)).toFixed(2)) : 0,
+    bowling: w.name === state.bowler,
+  }))
+  return { batters: batList, bowlers: bowlList }
+}
+
+export const MAX_LEGAL_BALLS_PER_OVER = 6
+
+// Legal deliveries bowled by the current bowler in their current spell (the over
+// in progress). Wides and no-balls are excluded because they must be re-bowled.
+export function currentSpellLegalBalls(state: MatchState): number {
+  let count = 0
+  for (let i = state.deliveries.length - 1; i >= 0; i--) {
+    const d = state.deliveries[i]
+    if (d.bowler !== state.bowler) break
+    if (d.legal) count++
+  }
+  return count
+}
+export const overIsComplete = (state: MatchState) => currentSpellLegalBalls(state) >= MAX_LEGAL_BALLS_PER_OVER
+// True when the bowler has already completed their six legal deliveries and
+// another legal ball would push the over past the limit.
+export const wouldExceedOver = (state: MatchState, kind: BallKind) =>
+  kind !== 'wide' && kind !== 'no-ball' && currentSpellLegalBalls(state) >= MAX_LEGAL_BALLS_PER_OVER
+
 export function undoBall(state: MatchState): MatchState {
-  const last = state.deliveries.at(-1); if (!last) return state
-  return { ...state, runs: Math.max(0, state.runs - last.runs), wickets: Math.max(0, state.wickets - (last.kind === 'wicket' ? 1 : 0)), legalBalls: Math.max(0, state.legalBalls - (last.legal ? 1 : 0)), deliveries: state.deliveries.slice(0, -1), undo: [last, ...state.undo] }
+  const last = state.deliveries.at(-1)
+  if (!last) return state
+  const deliveries = state.deliveries.slice(0, -1)
+
+  // The batter who faced the removed delivery was on strike before it was bowled.
+  let pair: string[] = [state.striker, state.nonStriker]
+  if (last.kind === 'wicket' && last.batterOut) {
+    // Send the dismissed batter back in and remove the replacement.
+    const faced = new Set(deliveries.map((d) => d.batter))
+    const incoming = pair.find((n) => n !== last.batterOut && !faced.has(n)) ?? pair.find((n) => n !== last.batter)
+    pair = pair.map((n) => (n === incoming ? last.batterOut! : n))
+  }
+  const striker = last.batter
+  const nonStriker = pair.find((n) => n !== striker) ?? state.nonStriker
+
+  // Rebuild every derived figure from the reduced delivery log.
+  const rebuilt: MatchState = { ...state, deliveries, striker, nonStriker, bowler: last.bowler }
+  const card = scorecard(rebuilt)
+  const sc = card.batters.find((b) => b.name === striker)
+  const nsc = card.batters.find((b) => b.name === nonStriker)
+  const bc = card.bowlers.find((b) => b.name === last.bowler)
+  const prev = deliveries.at(-1)
+
+  return {
+    ...rebuilt,
+    runs: deliveries.reduce((t, d) => t + d.runs, 0),
+    wickets: deliveries.filter((d) => d.kind === 'wicket').length,
+    legalBalls: deliveries.filter((d) => d.legal).length,
+    strikerRuns: sc?.runs ?? 0, strikerBalls: sc?.balls ?? 0,
+    nonStrikerRuns: nsc?.runs ?? 0, nonStrikerBalls: nsc?.balls ?? 0,
+    bowlerRuns: bc?.runs ?? 0, bowlerWickets: bc?.wickets ?? 0, bowlerBalls: bc?.balls ?? 0,
+    freeHit: prev?.kind === 'no-ball',
+    undo: [last, ...state.undo],
+  }
+}
+
+export function redoBall(state: MatchState): MatchState {
+  const [next, ...rest] = state.undo
+  if (!next) return state
+  const replay = next.kind === 'wicket' && next.dismissal
+    ? scoreWicket({ ...state, undo: rest }, {
+        dismissal: next.dismissal,
+        batterOut: next.batterOut === state.nonStriker ? 'nonStriker' : 'striker',
+        runsCompleted: next.runs, crossed: false, fielder: next.fielder,
+        newBatter: state.striker === next.batterOut ? state.nonStriker : state.striker,
+      })
+    : scoreDelivery({ ...state, undo: rest }, next.kind, next.kind === 'wide' || next.kind === 'no-ball' ? Math.max(0, next.runs - 1) : next.runs)
+  return { ...replay, undo: rest }
 }
