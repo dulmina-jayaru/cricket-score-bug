@@ -32,7 +32,7 @@ export default function OutputPage() {
         </p>
       ) : null}
       <div className="absolute inset-0">
-        <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} />
+        <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} ar3dEnabled={state.ar3dEnabled !== false} />
       </div>
       <div className="absolute inset-x-0 bottom-[4%]">
         <ScoreBug state={state} />

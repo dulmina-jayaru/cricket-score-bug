@@ -9,11 +9,20 @@ const DATA_GRAPHICS = new Set(['PARTNERSHIP', 'RECENT OVERS', 'TARGET', 'SCORECA
 
 // Single source of truth for every on-air graphic, shared by the console
 // monitors and the clean /output feed so the two can never drift apart.
-export function GraphicOverlay({ state, cue, playerIndex = {} }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex }) {
+export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = true }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; ar3dEnabled?: boolean }) {
   if (!cue || cue.type === 'SCORE BUG') return null
   if (cue.type === 'MATCH INTRO' || cue.type === 'INNINGS SUMMARY' || cue.type === 'WINNER') {
-    const mode = cue.type as Broadcast3DMode
-    return <Broadcast3D mode={mode} state={state} homeLabel={state.home} awayLabel={state.away} reducedMotion={false} />
+    if (ar3dEnabled) {
+      const mode = cue.type as Broadcast3DMode
+      return <Broadcast3D mode={mode} state={state} homeLabel={state.home} awayLabel={state.away} reducedMotion={false} />
+    }
+    return <div className="absolute inset-0 flex items-center justify-center bg-[#101d30]">
+      <div className="animate-fade-up border-l-4 border-bug-gold bg-[#0b1526]/95 px-8 py-5 text-center text-white shadow-xl">
+        <p className="text-[0.65vw] font-bold tracking-[0.35em] text-bug-gold">2D CAMERA GRAPHIC</p>
+        <b className="mt-2 block text-[2.2vw] tracking-wider">{cue.title}</b>
+        {cue.detail ? <span className="mt-1 block text-[0.95vw] text-white/65">{cue.detail}</span> : null}
+      </div>
+    </div>
   }
   if (cue.type === 'PLAYER CARD') {
     return <PlayerCard name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} />

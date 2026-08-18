@@ -75,6 +75,9 @@ export type MatchState = {
   bowlerRuns: number; bowlerWickets: number; bowlerBalls: number
   deliveries: Delivery[]; undo: Delivery[]; freeHit: boolean; autoTake: boolean
   preview: GraphicCue; program: GraphicCue
+  // Controls whether intro/summary/winner cues render as animated 3D AR graphics
+  // on the camera feed. Optional for backwards compatibility with saved matches.
+  ar3dEnabled?: boolean
   // Innings 1 by default. Older persisted states omit these, so always read
   // them through the `currentInnings` / `completedInnings` helpers below.
   innings?: number
@@ -192,7 +195,7 @@ export const demoMatch: MatchState = {
     { id: 'd2', kind: 'run', runs: 6, legal: true, label: '6', batter: 'ABHISHEK', bowler: 'DUFFY' },
     { id: 'd3', kind: 'run', runs: 4, legal: true, label: '4', batter: 'ABHISHEK', bowler: 'DUFFY' },
     { id: 'd4', kind: 'run', runs: 2, legal: true, label: '2', batter: 'ABHISHEK', bowler: 'DUFFY' },
-  ], undo: [], freeHit: false, autoTake: true, preview: null, program: null,
+  ], undo: [], freeHit: false, autoTake: true, ar3dEnabled: true, preview: null, program: null,
 }
 
 export function overs(balls: number) { return `${Math.floor(balls / 6)}.${balls % 6}` }
