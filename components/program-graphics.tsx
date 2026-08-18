@@ -1,6 +1,7 @@
 'use client'
 
 import { analytics, overs, scorecard, type GraphicCue, type MatchState, type Player, type Team } from '@/lib/cricket'
+import { Broadcast3D, type Broadcast3DMode } from './broadcast-3d'
 
 export type PlayerIndex = Record<string, { player: Player; team: Team }>
 
@@ -10,6 +11,10 @@ const DATA_GRAPHICS = new Set(['PARTNERSHIP', 'RECENT OVERS', 'TARGET', 'SCORECA
 // monitors and the clean /output feed so the two can never drift apart.
 export function GraphicOverlay({ state, cue, playerIndex = {} }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex }) {
   if (!cue || cue.type === 'SCORE BUG') return null
+  if (cue.type === 'MATCH INTRO' || cue.type === 'INNINGS SUMMARY' || cue.type === 'WINNER') {
+    const mode = cue.type as Broadcast3DMode
+    return <Broadcast3D mode={mode} state={state} homeLabel={state.home} awayLabel={state.away} reducedMotion={false} />
+  }
   if (cue.type === 'PLAYER CARD') {
     return <PlayerCard name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} />
   }

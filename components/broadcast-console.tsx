@@ -7,7 +7,7 @@ import { DISMISSALS, MAX_LEGAL_BALLS_PER_OVER, allowedOnFreeHit, analytics, curr
 import { GraphicOverlay, type PlayerIndex } from './program-graphics'
 import { ScoreBug } from './score-bug'
 
-const graphics = ['FOUR','SIX','WICKET','FREE HIT','NO BALL','REVIEW','OUT','NOT OUT','FIFTY','CENTURY','PARTNERSHIP','TARGET','SCORECARD','BATTING CARD','BOWLING CARD','RECENT OVERS','INNINGS BREAK','TOSS','RESULT','PLAYER CARD']
+const graphics = ['MATCH INTRO','INNINGS SUMMARY','WINNER','FOUR','SIX','WICKET','FREE HIT','NO BALL','REVIEW','OUT','NOT OUT','FIFTY','CENTURY','PARTNERSHIP','TARGET','SCORECARD','BATTING CARD','BOWLING CARD','RECENT OVERS','INNINGS BREAK','TOSS','RESULT','PLAYER CARD']
 
 const teamsFetcher=(url:string)=>fetch(url,{cache:'no-store'}).then(r=>r.json())
 
@@ -59,7 +59,13 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
     commit(scoreDelivery(state,kind,runs))
   }
   function confirmWicket(info:WicketInfo){commit(scoreWicket(state,info));setWicketOpen(false)}
-  function cue(type:string,detail?:string){const q:GraphicCue={type,title:type,detail:detail??(type==='PLAYER CARD'?state.striker:undefined)};commit({...state,preview:q,program:state.autoTake?q:state.program})}
+  function cue(type:string,detail?:string){
+    const derived = type==='WINNER' ? (state.result ?? `${state.batting} ${state.runs}-${state.wickets}`)
+      : type==='INNINGS SUMMARY' ? `${state.batting} ${state.runs}-${state.wickets} · ${overs(state.legalBalls)} overs`
+      : type==='MATCH INTRO' ? `${state.home} v ${state.away}` : undefined
+    const q:GraphicCue={type,title:type,detail:detail??derived??(type==='PLAYER CARD'?state.striker:undefined)}
+    commit({...state,preview:q,program:state.autoTake?q:state.program})
+  }
   function beginNextInnings(setup:NextInningsSetup){
     const chasing=state.bowling, need=state.runs+1
     commit(startNextInnings(state,setup))
