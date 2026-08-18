@@ -23,6 +23,8 @@ export default function OutputPage() {
   const playerIndex: PlayerIndex = Object.fromEntries(
     teams.flatMap((t) => t.players.map((p) => [p.name, { player: p, team: t }] as const))
   )
+  const homeTeam = teams.find((t) => t.shortName === state.home)
+  const awayTeam = teams.find((t) => t.shortName === state.away)
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#182231]">
@@ -32,7 +34,7 @@ export default function OutputPage() {
         </p>
       ) : null}
       <div className="absolute inset-0">
-        <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} ar3dEnabled={state.ar3dEnabled !== false} />
+        <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} ar3dEnabled={state.ar3dEnabled !== false} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>
       <div className="absolute inset-x-0 bottom-[4%]">
         <ScoreBug state={state} />

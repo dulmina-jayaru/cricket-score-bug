@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import useSWR from 'swr'
-import { ArrowLeft, GripVertical, IdCard, Plus, Radio, Save, Shield, Trash2, UserPlus, X } from 'lucide-react'
+import { ArrowLeft, GripVertical, IdCard, ImageUp, Plus, Radio, Save, Shield, Trash2, UserPlus, X } from 'lucide-react'
 import { BATTING_STYLES, BOWLING_STYLES, ROLES, emptyStats, emptyTeam, newPlayer, type CareerStats, type Player, type PlayerRole, type Team } from '@/lib/cricket'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
@@ -50,7 +50,11 @@ export function TeamManager() {
               <article key={t.id} className="border border-[#29313c] bg-[#111923]">
                 <div className="flex items-center justify-between border-b border-[#29313c] px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <span className="h-8 w-8" style={{ backgroundColor: t.color }} aria-hidden="true" />
+                    {t.logoUrl ? (
+                      <img src={t.logoUrl} alt={`${t.name} logo`} className="h-8 w-8 object-contain" />
+                    ) : (
+                      <span className="h-8 w-8" style={{ backgroundColor: t.color }} aria-hidden="true" />
+                    )}
                     <div><b>{t.name}</b><p className="text-[10px] tracking-widest text-[#8995a5]">{t.shortName}</p></div>
                   </div>
                   <div className="flex gap-2">
@@ -93,6 +97,26 @@ function TeamEditor({ team, saving, onClose, onSave }: { team: Team; saving: boo
   const [draft, setDraft] = useState<Team>({ ...team, players: [...team.players] })
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [profileId, setProfileId] = useState<string | null>(null)
+  const [logoUploading, setLogoUploading] = useState(false)
+  const [logoError, setLogoError] = useState<string | null>(null)
+
+  async function uploadLogo(file: File) {
+    setLogoUploading(true)
+    setLogoError(null)
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      body.append('teamId', draft.id)
+      const res = await fetch('/api/team-logo', { method: 'POST', body })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Upload failed.')
+      setField('logoUrl', data.url as Team['logoUrl'])
+    } catch (err) {
+      setLogoError(err instanceof Error ? err.message : 'Upload failed.')
+    } finally {
+      setLogoUploading(false)
+    }
+  }
 
   function setField<K extends keyof Team>(key: K, value: Team[K]) {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -134,6 +158,30 @@ function TeamEditor({ team, saving, onClose, onSave }: { team: Team; saving: boo
             <Field label="TEAM NAME"><input value={draft.name} onChange={(e) => setField('name', e.target.value)} placeholder="New Zealand" className="h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white" /></Field>
             <Field label="SHORT NAME"><input value={draft.shortName} onChange={(e) => setField('shortName', e.target.value.toUpperCase())} placeholder="NZ" maxLength={4} className="h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm uppercase text-white" /></Field>
             <Field label="COLOR"><input type="color" value={draft.color} onChange={(e) => setField('color', e.target.value)} className="h-10 w-full border border-[#394556] bg-[#182231]" /></Field>
+          </div>
+
+          <div className="mt-3">
+            <span className="mb-1 block text-[10px] font-bold text-[#8995a5]">TEAM LOGO</span>
+            <div className="flex items-center gap-3">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center border border-[#394556] bg-[#182231]" style={{ backgroundColor: draft.logoUrl ? undefined : draft.color }}>
+                {draft.logoUrl ? <img src={draft.logoUrl} alt={`${draft.name || 'Team'} logo preview`} className="h-full w-full object-contain p-1" /> : <Shield size={20} className="text-white/70" aria-hidden="true" />}
+              </div>
+              <label className={`flex h-10 items-center gap-2 border border-[#394556] px-3 text-xs font-bold ${logoUploading ? 'cursor-not-allowed text-[#5d6b7d]' : 'cursor-pointer text-[#8fb7e6] hover:border-[#8fb7e6]'}`}>
+                <ImageUp size={14} aria-hidden="true" />
+                {logoUploading ? 'UPLOADING…' : draft.logoUrl ? 'REPLACE LOGO' : 'UPLOAD LOGO'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  className="sr-only"
+                  disabled={logoUploading}
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadLogo(f); e.target.value = '' }}
+                />
+              </label>
+              {draft.logoUrl ? (
+                <button type="button" onClick={() => setField('logoUrl', undefined)} className="h-10 border border-[#583036] px-3 text-xs font-bold text-[#ff7382]">REMOVE</button>
+              ) : null}
+            </div>
+            {logoError ? <p className="mt-1.5 text-[11px] text-[#ff7382]">{logoError}</p> : <p className="mt-1.5 text-[11px] text-[#6f7c8c]">PNG, JPG, WEBP, or SVG · up to 2MB. Shown on the score bug, 3D intro, and winner graphics.</p>}
           </div>
 
           <div className="mt-5 flex items-center justify-between">

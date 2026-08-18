@@ -2,6 +2,7 @@
 
 import { analytics, overs, scorecard, type GraphicCue, type MatchState, type Player, type Team } from '@/lib/cricket'
 import { Broadcast3D, type Broadcast3DMode } from './broadcast-3d'
+import { CameraFeed } from './camera-feed'
 
 export type PlayerIndex = Record<string, { player: Player; team: Team }>
 
@@ -9,12 +10,29 @@ const DATA_GRAPHICS = new Set(['PARTNERSHIP', 'RECENT OVERS', 'TARGET', 'SCORECA
 
 // Single source of truth for every on-air graphic, shared by the console
 // monitors and the clean /output feed so the two can never drift apart.
-export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = true }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; ar3dEnabled?: boolean }) {
+export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = true, homeTeam, awayTeam }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
   if (!cue || cue.type === 'SCORE BUG') return null
   if (cue.type === 'MATCH INTRO' || cue.type === 'INNINGS SUMMARY' || cue.type === 'WINNER') {
     if (ar3dEnabled) {
       const mode = cue.type as Broadcast3DMode
-      return <Broadcast3D mode={mode} state={state} homeLabel={state.home} awayLabel={state.away} reducedMotion={false} />
+      // AR mode: live camera feed as the plate, 3D scene composited on top with a transparent canvas.
+      return (
+        <div className="absolute inset-0">
+          <CameraFeed />
+          <Broadcast3D
+            mode={mode}
+            state={state}
+            homeLabel={state.home}
+            awayLabel={state.away}
+            homeColor={homeTeam?.color}
+            awayColor={awayTeam?.color}
+            homeLogoUrl={homeTeam?.logoUrl}
+            awayLogoUrl={awayTeam?.logoUrl}
+            reducedMotion={false}
+            transparent
+          />
+        </div>
+      )
     }
     return <div className="absolute inset-0 flex items-center justify-center bg-[#101d30]">
       <div className="animate-fade-up border-l-4 border-bug-gold bg-[#0b1526]/95 px-8 py-5 text-center text-white shadow-xl">

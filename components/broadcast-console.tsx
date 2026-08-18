@@ -18,6 +18,8 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
   const [inningsOpen,setInningsOpen]=useState(false)
   const {data:teams=[],mutate:refreshTeams}=useSWR<Team[]>('/api/teams',teamsFetcher)
   const playerIndex:PlayerIndex=Object.fromEntries(teams.flatMap(t=>t.players.map(p=>[p.name,{player:p,team:t}] as const)))
+  const homeTeam=teams.find(t=>t.shortName===state.home)
+  const awayTeam=teams.find(t=>t.shortName===state.away)
   const card=scorecard(state)
   const spellBalls=currentSpellLegalBalls(state)
   const teamOf=(name:string)=>playerIndex[name]?.team.shortName
@@ -91,8 +93,8 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
     <div className="grid min-h-[calc(100vh-56px)] grid-cols-[minmax(0,1fr)_390px]">
       <section className="min-w-0 border-r border-[#29313c] p-4">
         <div className="mb-4 grid grid-cols-2 gap-3">
-          <Monitor title="PREVIEW" color="#e9a928" cue={state.preview}><ProgramVisual state={state} cue={state.preview} playerIndex={playerIndex} ar3dEnabled={state.ar3dEnabled !== false}/></Monitor>
-          <Monitor title="PROGRAM" color="#d94f4f" cue={state.program}><ProgramVisual state={state} cue={state.program} playerIndex={playerIndex} ar3dEnabled={state.ar3dEnabled !== false}/></Monitor>
+          <Monitor title="PREVIEW" color="#e9a928" cue={state.preview}><ProgramVisual state={state} cue={state.preview} playerIndex={playerIndex} ar3dEnabled={state.ar3dEnabled !== false} homeTeam={homeTeam} awayTeam={awayTeam}/></Monitor>
+          <Monitor title="PROGRAM" color="#d94f4f" cue={state.program}><ProgramVisual state={state} cue={state.program} playerIndex={playerIndex} ar3dEnabled={state.ar3dEnabled !== false} homeTeam={homeTeam} awayTeam={awayTeam}/></Monitor>
         </div>
         <div className="mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border border-[#29313c] bg-[#111923] p-3">
           <Player title="STRIKER" name={state.striker} stat={`${state.strikerRuns} (${state.strikerBalls})`} active/><button onClick={()=>commit({...state,striker:state.nonStriker,nonStriker:state.striker,strikerRuns:state.nonStrikerRuns,nonStrikerRuns:state.strikerRuns,strikerBalls:state.nonStrikerBalls,nonStrikerBalls:state.strikerBalls})} className="border border-[#394556] p-2" aria-label="Swap batters"><RotateCcw size={16}/></button><Player title="BOWLER" name={state.bowler} stat={`${state.bowlerWickets}-${state.bowlerRuns} · ${overs(state.bowlerBalls)}`}/>
@@ -288,12 +290,12 @@ function AnalyticsPanel({state}:{state:MatchState}){
 }
 function Mini({label,value,sub}:{label:string;value:string;sub?:string}){return <div className="bg-[#111923] p-3"><small className="text-[9px] tracking-widest text-[#8995a5]">{label}</small><div className="mt-1 text-xl font-bold">{value}</div>{sub?<small className="text-[9px] text-[#6f7c8c]">{sub}</small>:null}</div>}
 
-function ProgramVisual({state,cue,playerIndex,ar3dEnabled}:{state:MatchState;cue:GraphicCue;playerIndex:PlayerIndex;ar3dEnabled:boolean}){
-  return <div className="relative flex h-full items-end overflow-hidden bg-[#1b2532] pb-5">
-    <div className="absolute inset-0 grid grid-cols-8 opacity-15">{Array.from({length:8}).map((_,i)=><div key={i} className="border-r border-white"/>)}</div>
-    <GraphicOverlay state={state} cue={cue} playerIndex={playerIndex} ar3dEnabled={ar3dEnabled}/>
-    <ScoreBug state={state}/>
-  </div>
+function ProgramVisual({state,cue,playerIndex,ar3dEnabled,homeTeam,awayTeam}:{state:MatchState;cue:GraphicCue;playerIndex:PlayerIndex;ar3dEnabled:boolean;homeTeam?:Team;awayTeam?:Team}){
+return <div className="relative flex h-full items-end overflow-hidden bg-[#1b2532] pb-5">
+<div className="absolute inset-0 grid grid-cols-8 opacity-15">{Array.from({length:8}).map((_,i)=><div key={i} className="border-r border-white"/>)}</div>
+<GraphicOverlay state={state} cue={cue} playerIndex={playerIndex} ar3dEnabled={ar3dEnabled} homeTeam={homeTeam} awayTeam={awayTeam}/>
+<ScoreBug state={state}/>
+</div>
 }
 function Monitor({title,color,children}:{title:string;color:string;cue:GraphicCue;children:React.ReactNode}){return <section className="border border-[#29313c] bg-[#111923]"><div className="flex h-8 items-center justify-between border-b border-[#29313c] px-3 text-[10px] font-bold tracking-[.18em]"><span className="flex items-center gap-2"><Circle size={8} fill={color} color={color}/>{title}</span><Video size={13} className="text-[#8995a5]"/></div><div className="aspect-video">{children}</div></section>}
 function ScoreControls({ball,state,commit,teams,spellBalls}:{ball:(k:BallKind,r:number)=>void;state:MatchState;commit:(s:MatchState)=>void;teams:Team[];spellBalls:number}){

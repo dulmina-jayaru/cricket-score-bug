@@ -1,7 +1,7 @@
 'use client'
 
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Float, Html, OrbitControls, Text } from '@react-three/drei'
+import { Float, Html, OrbitControls, Text, useTexture } from '@react-three/drei'
 import { Suspense, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { MatchState } from '@/lib/cricket'
@@ -15,14 +15,18 @@ type Broadcast3DProps = {
   awayColor?: string
   homeLabel?: string
   awayLabel?: string
+  homeLogoUrl?: string
+  awayLogoUrl?: string
   reducedMotion?: boolean
+  /** Render on a transparent canvas so the scene composites as AR over a live camera feed. */
+  transparent?: boolean
 }
 
 function hex(value: string) {
   return new THREE.Color(value)
 }
 
-function Arena({ state, mode, homeColor, awayColor, homeLabel, awayLabel, reducedMotion }: Broadcast3DProps) {
+function Arena({ state, mode, homeColor, awayColor, homeLabel, awayLabel, homeLogoUrl, awayLogoUrl, reducedMotion, transparent }: Broadcast3DProps) {
   const ring = useRef<THREE.Group>(null)
   const home = useMemo(() => hex(homeColor ?? '#e9a928'), [homeColor])
   const away = useMemo(() => hex(awayColor ?? '#65a8e8'), [awayColor])
@@ -39,11 +43,17 @@ function Arena({ state, mode, homeColor, awayColor, homeLabel, awayLabel, reduce
       ? `${state.batting} ${state.runs}-${state.wickets} · ${Math.floor(state.legalBalls / 6)}.${state.legalBalls % 6} OVERS`
       : `${homeLabel ?? state.home}  v  ${awayLabel ?? state.away}`
 
+  const homeActive = !winner || detail.includes(homeLabel ?? state.home)
+  const awayActive = !winner || detail.includes(awayLabel ?? state.away)
+  const winningLogo = winner ? (homeActive ? homeLogoUrl : awayActive ? awayLogoUrl : undefined) : undefined
+
   return (
     <>
-      <color attach="background" args={['#08111f']} />
-      <fog attach="fog" args={['#08111f', 7, 18]} />
-      <ambientLight intensity={1.4} />
+      {/* Solid backdrop only in studio mode — the AR camera-feed variant stays
+          transparent so the live video shows through behind the 3D graphics. */}
+      {!transparent && <color attach="background" args={['#08111f']} />}
+      {!transparent && <fog attach="fog" args={['#08111f', 7, 18]} />}
+      <ambientLight intensity={transparent ? 2.2 : 1.4} />
       <pointLight position={[-4, 3, 3]} intensity={16} color={home} />
       <pointLight position={[4, 1, 2]} intensity={14} color={away} />
       <group ref={ring} position={[0, -0.4, 0]}>
@@ -55,34 +65,63 @@ function Arena({ state, mode, homeColor, awayColor, homeLabel, awayLabel, reduce
         ))}
       </group>
       <Float speed={reducedMotion ? 0 : 1.2} rotationIntensity={reducedMotion ? 0 : 0.12} floatIntensity={reducedMotion ? 0 : 0.25}>
-        <Text position={[0, 0.65, 0]} fontSize={0.42} letterSpacing={0.08} anchorX="center" color="#f5f7fb">
+        <Text position={[0, 0.65, 0]} fontSize={0.42} letterSpacing={0.08} anchorX="center" color="#f5f7fb" outlineWidth={transparent ? 0.01 : 0} outlineColor="#000000">
           {title}
         </Text>
-        <Text position={[0, 0.05, 0]} fontSize={0.19} letterSpacing={0.03} anchorX="center" color={winner ? '#f4bb3e' : '#b9c9dc'}>
+        <Text position={[0, 0.05, 0]} fontSize={0.19} letterSpacing={0.03} anchorX="center" color={winner ? '#f4bb3e' : '#b9c9dc'} outlineWidth={transparent ? 0.006 : 0} outlineColor="#000000">
           {detail}
         </Text>
+        {winningLogo ? (
+          <group position={[0, 1.15, 0]}>
+            <Suspense fallback={null}>
+              <LogoBadge url={winningLogo} size={0.62} />
+            </Suspense>
+          </group>
+        ) : null}
       </Float>
-      <TeamPlate label={homeLabel ?? state.home} color={home} position={[-3.05, -0.05, 0]} active={!winner || detail.includes(homeLabel ?? state.home)} />
-      <TeamPlate label={awayLabel ?? state.away} color={away} position={[3.05, -0.05, 0]} active={!winner || detail.includes(awayLabel ?? state.away)} />
-      <mesh position={[0, -1.15, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[14, 8]} />
-        <meshStandardMaterial color="#0b1728" roughness={0.88} metalness={0.18} />
-      </mesh>
+      <TeamPlate label={homeLabel ?? state.home} color={home} logoUrl={homeLogoUrl} position={[-3.05, -0.05, 0]} active={homeActive} />
+      <TeamPlate label={awayLabel ?? state.away} color={away} logoUrl={awayLogoUrl} position={[3.05, -0.05, 0]} active={awayActive} />
+      {!transparent && (
+        <mesh position={[0, -1.15, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[14, 8]} />
+          <meshStandardMaterial color="#0b1728" roughness={0.88} metalness={0.18} />
+        </mesh>
+      )}
       <Html center position={[0, -1.4, 0]} distanceFactor={5}>
-        <div className="pointer-events-none whitespace-nowrap text-[10px] font-bold tracking-[0.42em] text-white/40">LIVE BROADCAST PACKAGE</div>
+        <div className="pointer-events-none whitespace-nowrap text-[10px] font-bold tracking-[0.42em] text-white/70 [text-shadow:0_1px_4px_rgba(0,0,0,0.85)]">{transparent ? 'LIVE · AR BROADCAST OVERLAY' : 'LIVE BROADCAST PACKAGE'}</div>
       </Html>
     </>
   )
 }
 
-function TeamPlate({ label, color, position, active }: { label: string; color: THREE.Color; position: [number, number, number]; active: boolean }) {
+// A single circular badge textured with the team's uploaded logo, used above
+// the winner text and inside each team plate. Falls back to rendering nothing
+// if no logo has been uploaded for that team.
+function LogoBadge({ url, size }: { url: string; size: number }) {
+  const texture = useTexture(url)
+  return (
+    <mesh>
+      <circleGeometry args={[size, 32]} />
+      <meshBasicMaterial map={texture} transparent toneMapped={false} />
+    </mesh>
+  )
+}
+
+function TeamPlate({ label, color, logoUrl, position, active }: { label: string; color: THREE.Color; logoUrl?: string; position: [number, number, number]; active: boolean }) {
   return (
     <group position={position}>
       <mesh rotation={[0, 0, 0]}>
         <boxGeometry args={[2.15, 0.72, 0.12]} />
         <meshStandardMaterial color="#101d30" emissive={color} emissiveIntensity={active ? 0.9 : 0.1} metalness={0.75} roughness={0.3} />
       </mesh>
-      <Text position={[0, -0.02, 0.09]} fontSize={0.2} anchorX="center" color={active ? '#ffffff' : '#708096'}>
+      {logoUrl ? (
+        <group position={[-0.78, -0.02, 0.09]}>
+          <Suspense fallback={null}>
+            <LogoBadge url={logoUrl} size={0.24} />
+          </Suspense>
+        </group>
+      ) : null}
+      <Text position={[logoUrl ? 0.14 : 0, -0.02, 0.09]} fontSize={0.2} anchorX="center" color={active ? '#ffffff' : '#708096'}>
         {label}
       </Text>
       <mesh position={[0, -0.38, 0]}>
@@ -94,9 +133,16 @@ function TeamPlate({ label, color, position, active }: { label: string; color: T
 }
 
 export function Broadcast3D(props: Broadcast3DProps) {
+  const { transparent } = props
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[#08111f]">
-      <Canvas camera={{ position: [0, 1, 7.6], fov: 38 }} dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: 'high-performance' }} fallback={<div className="flex h-full items-center justify-center bg-[#08111f] text-xs font-bold tracking-[0.3em] text-white/60">3D GRAPHICS UNAVAILABLE</div>}>
+    <div className={`absolute inset-0 overflow-hidden ${transparent ? '' : 'bg-[#08111f]'}`}>
+      <Canvas
+        camera={{ position: [0, 1, 7.6], fov: 38 }}
+        dpr={[1, 1.5]}
+        gl={{ antialias: true, alpha: transparent, powerPreference: 'high-performance' }}
+        {...(transparent ? { onCreated: ({ gl }: { gl: THREE.WebGLRenderer }) => gl.setClearColor(0x000000, 0) } : {})}
+        fallback={<div className="flex h-full items-center justify-center bg-[#08111f] text-xs font-bold tracking-[0.3em] text-white/60">3D GRAPHICS UNAVAILABLE</div>}
+      >
         <Suspense fallback={null}>
           <Arena {...props} />
         </Suspense>
