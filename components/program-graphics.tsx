@@ -64,7 +64,13 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = tru
     return (
       <div className="absolute inset-0">
         <CameraFeed />
-        <ARCard3D key={`${cue.type}:${cue.detail ?? ''}`} event={cue.type} accent={accent} width={width}>
+        <ARCard3D
+          key={`${cue.type}:${cue.detail ?? ''}`}
+          event={cue.type}
+          accent={accent}
+          width={width}
+          panel={cue.type === 'PLAYER CARD' || DATA_GRAPHICS.has(cue.type)}
+        >
           {cue.type === 'PLAYER CARD' ? (
             <PlayerCardContent name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} />
           ) : DATA_GRAPHICS.has(cue.type) ? (
@@ -96,9 +102,9 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = tru
 // CENTURY, TOSS, RESULT, INNINGS BREAK).
 function EventCardContent({ title, detail }: { title: string; detail?: string }) {
   return (
-    <div className="flex w-[22rem] flex-col items-center justify-center gap-1 px-4 py-3 text-center text-white">
-      <b className="text-3xl font-black tracking-wider">{title}</b>
-      {detail ? <span className="text-sm text-white/75">{detail}</span> : null}
+    <div className="flex w-[12rem] flex-col items-center justify-center gap-1 text-center text-white drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)]">
+      <b className="border-y border-current px-3 py-1 text-2xl font-black tracking-[0.12em]">{title}</b>
+      {detail ? <span className="max-w-[11rem] truncate bg-[#0a1524]/75 px-2 py-0.5 text-[10px] font-bold text-white/90">{detail}</span> : null}
     </div>
   )
 }
