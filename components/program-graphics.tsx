@@ -4,6 +4,7 @@ import { analytics, overs, scorecard, type GraphicCue, type MatchState, type Pla
 import { Broadcast3D, type Broadcast3DMode } from './broadcast-3d'
 import { CameraFeed } from './camera-feed'
 import { ARCard3D } from './ar-card-3d'
+import type { MatchPerformance } from '@/app/api/performances/route'
 
 export type PlayerIndex = Record<string, { player: Player; team: Team }>
 
@@ -25,7 +26,7 @@ function accentFor(type: string) {
 // When AR 3D is enabled, every graphic — not just the intro/summary/winner
 // scenes — is composited as an animated 3D card floating over the live
 // camera feed, instead of a flat overlay sitting on top of it.
-export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = true, homeTeam, awayTeam }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
+export function GraphicOverlay({ state, cue, playerIndex = {}, matchPerformances = [], playerStatMode = 'career', ar3dEnabled = true, homeTeam, awayTeam }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; matchPerformances?: MatchPerformance[]; playerStatMode?: 'career' | 'match'; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
   if (!cue || cue.type === 'SCORE BUG') return null
 
   if (cue.type === 'MATCH INTRO' || cue.type === 'INNINGS SUMMARY' || cue.type === 'WINNER') {
@@ -71,7 +72,7 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = tru
           panel={cue.type === 'PLAYER CARD' || DATA_GRAPHICS.has(cue.type)}
         >
           {cue.type === 'PLAYER CARD' ? (
-            <PlayerCardContent name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} />
+            <PlayerCardContent name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} performance={performanceFor(cue.detail, playerIndex, matchPerformances)} mode={cue.playerStatMode ?? playerStatMode} />
           ) : DATA_GRAPHICS.has(cue.type) ? (
             <DataGraphicContent state={state} type={cue.type} />
           ) : (
@@ -83,7 +84,7 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = tru
   }
 
   if (cue.type === 'PLAYER CARD') {
-    return <PlayerCard name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} />
+    return <PlayerCard name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} performance={performanceFor(cue.detail, playerIndex, matchPerformances)} mode={cue.playerStatMode ?? playerStatMode} />
   }
   if (DATA_GRAPHICS.has(cue.type)) return <DataGraphic state={state} type={cue.type} />
   return (
@@ -117,9 +118,15 @@ function EventCardContent({ title, detail, accent }: { title: string; detail?: s
 // Fixed-size (rem-based, not vw-based) player card content for the 3D AR
 // card — the card itself is scaled uniformly in 3D space, so its inner
 // content must use absolute units to stay legible at any card size.
-function PlayerCardContent({ name, entry }: { name: string; entry?: { player: Player; team: Team } }) {
+function performanceFor(name: string | undefined, playerIndex: PlayerIndex, performances: MatchPerformance[]) {
+  const playerId = name ? playerIndex[name]?.player.id : undefined
+  return playerId ? performances.find((item) => item.playerId === playerId) : undefined
+}
+
+function PlayerCardContent({ name, entry, performance, mode }: { name: string; entry?: { player: Player; team: Team }; performance?: MatchPerformance; mode: 'career' | 'match' }) {
   const p = entry?.player
   const s = p?.stats
+  const m = performance?.performance
   const initials = (name || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   const accent = entry?.team.color || '#e9a928'
   return (
@@ -135,7 +142,14 @@ function PlayerCardContent({ name, entry }: { name: string; entry?: { player: Pl
         <p className="truncate text-[9px] text-white/60">
           {entry?.team.name ?? ''}{p ? ` · ${p.role}` : ''}{p?.battingStyle ? ` · ${p.battingStyle}` : ''}
         </p>
-        {s ? (
+        {mode === 'match' && m ? (
+          <div className="mt-1.5 grid grid-cols-4 gap-1.5 border-t border-white/10 pt-1.5 text-center">
+            <CardStatFixed label="RUNS" value={m.batRuns ?? '—'} /><CardStatFixed label="BALLS" value={m.batBalls ?? '—'} />
+            <CardStatFixed label="FOURS" value={m.fours ?? '—'} /><CardStatFixed label="SIXES" value={m.sixes ?? '—'} />
+            <CardStatFixed label="WKTS" value={m.bowlWickets ?? '—'} /><CardStatFixed label="BALLS" value={m.bowlBalls ?? '—'} />
+            <CardStatFixed label="CONC" value={m.bowlRuns ?? '—'} /><CardStatFixed label="MODE" value="MATCH" />
+          </div>
+        ) : mode === 'career' && s ? (
           <div className="mt-1.5 grid grid-cols-4 gap-1.5 border-t border-white/10 pt-1.5 text-center">
             <CardStatFixed label="MAT" value={s.matches} /><CardStatFixed label="RUNS" value={s.batRuns} />
             <CardStatFixed label="AVG" value={s.batAvg} /><CardStatFixed label="SR" value={s.batSR} />
@@ -143,7 +157,7 @@ function PlayerCardContent({ name, entry }: { name: string; entry?: { player: Pl
             <CardStatFixed label="WKTS" value={s.wickets} /><CardStatFixed label="BEST" value={s.bestBowling} />
           </div>
         ) : (
-          <p className="mt-1.5 text-[9px] text-[#e9a928]">No saved profile.</p>
+          <p className="mt-1.5 text-[9px] text-[#e9a928]">No saved {mode} data.</p>
         )}
       </div>
     </div>
@@ -237,9 +251,10 @@ function DataGraphicContent({ state, type }: { state: MatchState; type: string }
   )
 }
 
-function PlayerCard({ name, entry }: { name: string; entry?: { player: Player; team: Team } }) {
+function PlayerCard({ name, entry, performance, mode }: { name: string; entry?: { player: Player; team: Team }; performance?: MatchPerformance; mode: 'career' | 'match' }) {
   const p = entry?.player
   const s = p?.stats
+  const m = performance?.performance
   const initials = (name || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   const accent = entry?.team.color || '#e9a928'
   return (
@@ -257,7 +272,14 @@ function PlayerCard({ name, entry }: { name: string; entry?: { player: Player; t
             {entry?.team.name ?? ''}{p ? ` · ${p.role}` : ''}{p?.battingStyle ? ` · ${p.battingStyle}` : ''}
             {p?.bowlingStyle && p.bowlingStyle !== 'None' ? ` · ${p.bowlingStyle}` : ''}
           </p>
-          {s ? (
+          {mode === 'match' && m ? (
+            <div className="mt-2 grid grid-cols-4 gap-2 border-t border-white/10 pt-2 text-center">
+              <CardStat label="RUNS" value={m.batRuns ?? '—'} /><CardStat label="BALLS" value={m.batBalls ?? '—'} />
+              <CardStat label="FOURS" value={m.fours ?? '—'} /><CardStat label="SIXES" value={m.sixes ?? '—'} />
+              <CardStat label="WKTS" value={m.bowlWickets ?? '—'} /><CardStat label="BOWL BALLS" value={m.bowlBalls ?? '—'} />
+              <CardStat label="CONCEDED" value={m.bowlRuns ?? '—'} /><CardStat label="MODE" value="MATCH" />
+            </div>
+          ) : mode === 'career' && s ? (
             <div className="mt-2 grid grid-cols-4 gap-2 border-t border-white/10 pt-2 text-center">
               <CardStat label="MAT" value={s.matches} /><CardStat label="RUNS" value={s.batRuns} />
               <CardStat label="AVG" value={s.batAvg} /><CardStat label="SR" value={s.batSR} />
@@ -265,7 +287,7 @@ function PlayerCard({ name, entry }: { name: string; entry?: { player: Player; t
               <CardStat label="WKTS" value={s.wickets} /><CardStat label="BEST" value={s.bestBowling} />
             </div>
           ) : (
-            <p className="mt-2 text-[0.75vw] text-[#e9a928]">No saved profile — load this player&apos;s team to show records.</p>
+            <p className="mt-2 text-[0.75vw] text-[#e9a928]">No saved {mode} data for this player.</p>
           )}
         </div>
       </div>

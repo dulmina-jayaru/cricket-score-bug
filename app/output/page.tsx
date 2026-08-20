@@ -3,7 +3,8 @@
 import useSWR from 'swr'
 import { ScoreBug } from '@/components/score-bug'
 import { GraphicOverlay, type PlayerIndex } from '@/components/program-graphics'
-import { demoMatch, type MatchState, type Team } from '@/lib/cricket'
+import { demoMatch, type MatchState, type Player, type Team } from '@/lib/cricket'
+import type { MatchPerformance } from '@/app/api/performances/route'
 
 // Always bypass every cache layer: this feed must reflect the console instantly.
 const fetcher = (url: string) =>
@@ -18,11 +19,13 @@ export default function OutputPage() {
     fallbackData: demoMatch,
   })
   const { data: teams = [] } = useSWR<Team[]>('/api/teams', fetcher, { refreshInterval: 15000 })
+  const { data: globalPlayers = [] } = useSWR<Player[]>('/api/players', fetcher, { refreshInterval: 15000 })
 
   const state = data ?? demoMatch
-  const playerIndex: PlayerIndex = Object.fromEntries(
-    teams.flatMap((t) => t.players.map((p) => [p.name, { player: p, team: t }] as const))
-  )
+  const { data: matchPerformances = [] } = useSWR<MatchPerformance[]>(`/api/performances?matchId=${encodeURIComponent(state.id)}`, fetcher, { refreshInterval: 1000 })
+  const teamIndex: PlayerIndex = Object.fromEntries(teams.flatMap((t) => t.players.map((p) => [p.name, { player: p, team: t }] as const)))
+  const globalIndex: PlayerIndex = Object.fromEntries(globalPlayers.map((player) => [player.name, { player, team: teamIndex[player.name]?.team ?? { id: 'global', name: player.country ?? 'Global Database', shortName: 'GLB', color: '#65c18c', players: [] } }]))
+  const playerIndex: PlayerIndex = { ...teamIndex, ...globalIndex }
   const homeTeam = teams.find((t) => t.shortName === state.home)
   const awayTeam = teams.find((t) => t.shortName === state.away)
 
@@ -34,7 +37,7 @@ export default function OutputPage() {
         </p>
       ) : null}
       <div className="absolute inset-0">
-        <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} ar3dEnabled={state.ar3dEnabled !== false} homeTeam={homeTeam} awayTeam={awayTeam} />
+        <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} matchPerformances={matchPerformances} playerStatMode={state.program?.playerStatMode ?? 'career'} ar3dEnabled={state.ar3dEnabled !== false} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>
       <div className="absolute inset-x-0 bottom-[4%]">
         <ScoreBug state={state} />
