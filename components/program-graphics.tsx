@@ -66,7 +66,6 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = tru
         <CameraFeed />
         <ARCard3D
           key={`${cue.type}:${cue.detail ?? ''}`}
-          event={cue.type}
           accent={accent}
           width={width}
           panel={cue.type === 'PLAYER CARD' || DATA_GRAPHICS.has(cue.type)}
@@ -76,7 +75,7 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = tru
           ) : DATA_GRAPHICS.has(cue.type) ? (
             <DataGraphicContent state={state} type={cue.type} />
           ) : (
-            <EventCardContent title={cue.title} detail={cue.detail} />
+            <EventCardContent title={cue.title} detail={cue.detail} accent={accent} />
           )}
         </ARCard3D>
       </div>
@@ -100,11 +99,17 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = tru
 // Compact title/detail block used inside the 3D card for every simple event
 // cue (FOUR, SIX, WICKET, FREE HIT, NO BALL, REVIEW, OUT, NOT OUT, FIFTY,
 // CENTURY, TOSS, RESULT, INNINGS BREAK).
-function EventCardContent({ title, detail }: { title: string; detail?: string }) {
+function EventCardContent({ title, detail, accent }: { title: string; detail?: string; accent: string }) {
   return (
-    <div className="flex w-[12rem] flex-col items-center justify-center gap-1 text-center text-white drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)]">
-      <b className="border-y border-current px-3 py-1 text-2xl font-black tracking-[0.12em]">{title}</b>
-      {detail ? <span className="max-w-[11rem] truncate bg-[#0a1524]/75 px-2 py-0.5 text-[10px] font-bold text-white/90">{detail}</span> : null}
+    <div className="flex w-[15rem] flex-col items-center justify-center gap-1.5 text-center drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)]">
+      <b
+        className="broadcast-title-reveal font-condensed text-4xl font-black uppercase leading-none tracking-[0.08em]"
+        style={{ color: accent }}
+      >
+        {title}
+      </b>
+      <span className="broadcast-title-rule" style={{ backgroundColor: accent }} />
+      {detail ? <span className="broadcast-detail-reveal max-w-[14rem] truncate font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-white">{detail}</span> : null}
     </div>
   )
 }

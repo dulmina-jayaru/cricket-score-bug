@@ -4,14 +4,13 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Float, Html } from '@react-three/drei'
 import { Suspense, useRef } from 'react'
 import type * as THREE from 'three'
-import { EventCricketAssets } from './cricket-3d-assets'
 
 // A single reusable "AR broadcast card": a translucent glass panel with a
 // colored accent edge that animates in (scale + tilt settle) and gently
 // floats, hosting real DOM content via drei's <Html transform>. Used for
 // every graphic in the library so on-air content reads as a genuine 3D
 // object composited into camera space rather than a flat 2D box.
-function CardRig({ accent, width, event, panel, children }: { accent: string; width: number; event: string; panel: boolean; children: React.ReactNode }) {
+function CardRig({ accent, width, panel, children }: { accent: string; width: number; panel: boolean; children: React.ReactNode }) {
   const group = useRef<THREE.Group>(null)
   const start = useRef<number | null>(null)
   useFrame((frameState) => {
@@ -27,9 +26,6 @@ function CardRig({ accent, width, event, panel, children }: { accent: string; wi
   return (
     <Float speed={1.1} rotationIntensity={0.05} floatIntensity={0.16}>
       <group ref={group}>
-        <Suspense fallback={null}>
-          <EventCricketAssets event={event} accent={accent} />
-        </Suspense>
         {panel ? (
           <>
             <mesh position={[0, 0, -0.08]}>
@@ -50,7 +46,7 @@ function CardRig({ accent, width, event, panel, children }: { accent: string; wi
   )
 }
 
-export function ARCard3D({ event, accent = '#e9a928', width = 3.6, panel = true, children }: { event: string; accent?: string; width?: number; panel?: boolean; children: React.ReactNode }) {
+export function ARCard3D({ accent = '#e9a928', width = 3.6, panel = true, children }: { accent?: string; width?: number; panel?: boolean; children: React.ReactNode }) {
   return (
     <div className="absolute inset-0 overflow-hidden">
       <Canvas
@@ -63,7 +59,7 @@ export function ARCard3D({ event, accent = '#e9a928', width = 3.6, panel = true,
         <ambientLight intensity={2.5} />
         <pointLight position={[2, 2, 3]} intensity={8} color={accent} />
         <Suspense fallback={null}>
-          <CardRig accent={accent} width={width} event={event} panel={panel}>{children}</CardRig>
+          <CardRig accent={accent} width={width} panel={panel}>{children}</CardRig>
         </Suspense>
       </Canvas>
     </div>
