@@ -64,7 +64,7 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, ar3dEnabled = tru
     return (
       <div className="absolute inset-0">
         <CameraFeed />
-        <ARCard3D key={`${cue.type}:${cue.detail ?? ''}`} accent={accent} width={width}>
+        <ARCard3D key={`${cue.type}:${cue.detail ?? ''}`} event={cue.type} accent={accent} width={width}>
           {cue.type === 'PLAYER CARD' ? (
             <PlayerCardContent name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} />
           ) : DATA_GRAPHICS.has(cue.type) ? (

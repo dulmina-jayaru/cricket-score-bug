@@ -4,13 +4,14 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Float, Html } from '@react-three/drei'
 import { Suspense, useRef } from 'react'
 import type * as THREE from 'three'
+import { EventCricketAssets } from './cricket-3d-assets'
 
 // A single reusable "AR broadcast card": a translucent glass panel with a
 // colored accent edge that animates in (scale + tilt settle) and gently
 // floats, hosting real DOM content via drei's <Html transform>. Used for
 // every graphic in the library so on-air content reads as a genuine 3D
 // object composited into camera space rather than a flat 2D box.
-function CardRig({ accent, width, children }: { accent: string; width: number; children: React.ReactNode }) {
+function CardRig({ accent, width, event, children }: { accent: string; width: number; event: string; children: React.ReactNode }) {
   const group = useRef<THREE.Group>(null)
   const start = useRef<number | null>(null)
   useFrame((frameState) => {
@@ -26,15 +27,22 @@ function CardRig({ accent, width, children }: { accent: string; width: number; c
   return (
     <Float speed={1.1} rotationIntensity={0.05} floatIntensity={0.16}>
       <group ref={group}>
-        <mesh position={[0, 0, -0.02]}>
-          <planeGeometry args={[width + 0.1, height + 0.1]} />
-          <meshBasicMaterial color={accent} transparent opacity={0.95} toneMapped={false} />
+        <Suspense fallback={null}>
+          <EventCricketAssets event={event} accent={accent} />
+        </Suspense>
+        <mesh position={[0, 0, -0.08]}>
+          <boxGeometry args={[width + 0.14, height + 0.14, 0.12]} />
+          <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.55} metalness={0.82} roughness={0.2} />
         </mesh>
         <mesh>
-          <planeGeometry args={[width, height]} />
-          <meshStandardMaterial color="#0a1524" transparent opacity={0.78} metalness={0.35} roughness={0.4} />
+          <boxGeometry args={[width, height, 0.14]} />
+          <meshPhysicalMaterial color="#0a1524" transparent opacity={0.88} metalness={0.62} roughness={0.2} clearcoat={1} clearcoatRoughness={0.16} />
         </mesh>
-        <Html transform occlude={false} distanceFactor={8.5} position={[0, 0, 0.01]} style={{ pointerEvents: 'none' }}>
+        <mesh position={[0, height * 0.37, 0.085]}>
+          <planeGeometry args={[width * 0.92, 0.018]} />
+          <meshBasicMaterial color={accent} toneMapped={false} />
+        </mesh>
+        <Html transform occlude={false} distanceFactor={8.5} position={[0, 0, 0.09]} style={{ pointerEvents: 'none' }}>
           {children}
         </Html>
       </group>
@@ -42,7 +50,7 @@ function CardRig({ accent, width, children }: { accent: string; width: number; c
   )
 }
 
-export function ARCard3D({ accent = '#e9a928', width = 3.6, children }: { accent?: string; width?: number; children: React.ReactNode }) {
+export function ARCard3D({ event, accent = '#e9a928', width = 3.6, children }: { event: string; accent?: string; width?: number; children: React.ReactNode }) {
   return (
     <div className="absolute inset-0 overflow-hidden">
       <Canvas
@@ -55,7 +63,7 @@ export function ARCard3D({ accent = '#e9a928', width = 3.6, children }: { accent
         <ambientLight intensity={2.5} />
         <pointLight position={[2, 2, 3]} intensity={8} color={accent} />
         <Suspense fallback={null}>
-          <CardRig accent={accent} width={width}>{children}</CardRig>
+          <CardRig accent={accent} width={width} event={event}>{children}</CardRig>
         </Suspense>
       </Canvas>
     </div>

@@ -5,6 +5,7 @@ import { Float, Html, OrbitControls, Text, useTexture } from '@react-three/drei'
 import { Suspense, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { MatchState } from '@/lib/cricket'
+import { EventCricketAssets } from './cricket-3d-assets'
 
 type Mode = 'MATCH INTRO' | 'INNINGS SUMMARY' | 'WINNER'
 
@@ -56,6 +57,9 @@ function Arena({ state, mode, homeColor, awayColor, homeLabel, awayLabel, homeLo
       <ambientLight intensity={transparent ? 2.2 : 1.4} />
       <pointLight position={[-4, 3, 3]} intensity={16} color={home} />
       <pointLight position={[4, 1, 2]} intensity={14} color={away} />
+      <Suspense fallback={null}>
+        <EventCricketAssets event={mode} accent={winner ? '#e9a928' : homeColor ?? '#8fb7e6'} />
+      </Suspense>
       <group ref={ring} position={[0, -0.4, 0]}>
         {[2.6, 2.1, 1.6].map((radius, index) => (
           <mesh key={radius} rotation={[-Math.PI / 2, 0, 0]}>
