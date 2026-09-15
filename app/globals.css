@@ -287,11 +287,67 @@
   to { opacity: 1; transform: translateY(0); letter-spacing: 0.18em; }
 }
 
+/* Crisp 2D event graphic — plays in, holds, then clears itself. The whole
+   group scales in on a spring; each title character flips up in sequence; the
+   rule wipes across; the detail line fades up. At ~82% the group animates back
+   out so the graphic dismisses on its own. `both` fill leaves it hidden. */
+.broadcast-event {
+  animation: broadcast-event-life 5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.broadcast-event-title {
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.85));
+  perspective: 600px;
+}
+
+.broadcast-event-char {
+  animation: broadcast-char-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+
+.broadcast-event-rule {
+  display: block;
+  width: 16vw;
+  height: 0.35vw;
+  transform-origin: 50% 50%;
+  animation: broadcast-rule-wipe 700ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+}
+
+.broadcast-event-detail {
+  display: block;
+  animation: broadcast-detail-reveal 620ms ease-out 420ms both;
+}
+
+@keyframes broadcast-event-life {
+  0% { opacity: 0; transform: scale(0.82); }
+  8% { opacity: 1; transform: scale(1); }
+  82% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08) translateY(-1.5vw); }
+}
+
+@keyframes broadcast-char-in {
+  0% { opacity: 0; transform: translateY(0.6em) rotateX(-90deg) scale(0.9); }
+  60% { opacity: 1; transform: translateY(-0.06em) rotateX(8deg) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) rotateX(0) scale(1); }
+}
+
+@keyframes broadcast-rule-wipe {
+  0% { opacity: 0; transform: scaleX(0); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .broadcast-title-reveal,
   .broadcast-title-rule,
-  .broadcast-detail-reveal {
-    animation: none;
+  .broadcast-detail-reveal,
+  .broadcast-event,
+  .broadcast-event-char,
+  .broadcast-event-rule,
+  .broadcast-event-detail {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
   }
 }
 

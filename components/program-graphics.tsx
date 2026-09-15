@@ -61,22 +61,32 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, matchPerformances
 
   if (ar3dEnabled) {
     const accent = accentFor(cue.type)
-    const width = cue.type === 'PLAYER CARD' || DATA_GRAPHICS.has(cue.type) ? 3.4 : 3.2
+    // Data panels and player cards still composite as glass 3D cards over the
+    // feed. Simple event cues (FOUR/SIX/WICKET/…) are pure typography — render
+    // them as a crisp 2D DOM overlay instead of routing through the 3D
+    // <Html transform> layer, which rasterizes and blurs the text.
+    const isPanel = cue.type === 'PLAYER CARD' || DATA_GRAPHICS.has(cue.type)
+    if (!isPanel) {
+      return (
+        <div className="absolute inset-0">
+          <CameraFeed />
+          <EventTitleOverlay key={`${cue.type}:${cue.detail ?? ''}`} title={cue.title} detail={cue.detail} accent={accent} />
+        </div>
+      )
+    }
     return (
       <div className="absolute inset-0">
         <CameraFeed />
         <ARCard3D
           key={`${cue.type}:${cue.detail ?? ''}`}
           accent={accent}
-          width={width}
-          panel={cue.type === 'PLAYER CARD' || DATA_GRAPHICS.has(cue.type)}
+          width={3.4}
+          panel
         >
           {cue.type === 'PLAYER CARD' ? (
             <PlayerCardContent name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} performance={performanceFor(cue.detail, playerIndex, matchPerformances)} mode={cue.playerStatMode ?? playerStatMode} />
-          ) : DATA_GRAPHICS.has(cue.type) ? (
-            <DataGraphicContent state={state} type={cue.type} />
           ) : (
-            <EventCardContent title={cue.title} detail={cue.detail} accent={accent} />
+            <DataGraphicContent state={state} type={cue.type} />
           )}
         </ARCard3D>
       </div>
@@ -97,20 +107,39 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, matchPerformances
   )
 }
 
-// Compact title/detail block used inside the 3D card for every simple event
-// cue (FOUR, SIX, WICKET, FREE HIT, NO BALL, REVIEW, OUT, NOT OUT, FIFTY,
-// CENTURY, TOSS, RESULT, INNINGS BREAK).
-function EventCardContent({ title, detail, accent }: { title: string; detail?: string; accent: string }) {
+// Crisp 2D typographic overlay for every simple event cue (FOUR, SIX, WICKET,
+// FREE HIT, NO BALL, REVIEW, OUT, NOT OUT, FIFTY, CENTURY, TOSS, RESULT,
+// INNINGS BREAK). Rendered directly in the DOM (not through the 3D
+// <Html transform> layer) so the text stays razor-sharp, and it plays a
+// self-contained in → hold → out animation so the graphic clears itself.
+function EventTitleOverlay({ title, detail, accent }: { title: string; detail?: string; accent: string }) {
+  const chars = Array.from(title)
   return (
-    <div className="flex w-[15rem] flex-col items-center justify-center gap-1.5 text-center drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)]">
-      <b
-        className="broadcast-title-reveal font-condensed text-4xl font-black uppercase leading-none tracking-[0.08em]"
-        style={{ color: accent }}
-      >
-        {title}
-      </b>
-      <span className="broadcast-title-rule" style={{ backgroundColor: accent }} />
-      {detail ? <span className="broadcast-detail-reveal max-w-[14rem] truncate font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-white">{detail}</span> : null}
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <div className="broadcast-event flex flex-col items-center gap-[0.9vw] text-center">
+        <b
+          className="broadcast-event-title font-condensed text-[7vw] font-black uppercase leading-[0.85] tracking-[0.04em]"
+          style={{ color: accent, WebkitTextStroke: '1px rgba(0,0,0,0.35)' }}
+          aria-label={title}
+        >
+          {chars.map((ch, i) => (
+            <span
+              key={`${ch}-${i}`}
+              className="broadcast-event-char inline-block"
+              style={{ animationDelay: `${i * 45}ms` }}
+              aria-hidden
+            >
+              {ch === ' ' ? '\u00A0' : ch}
+            </span>
+          ))}
+        </b>
+        <span className="broadcast-event-rule" style={{ backgroundColor: accent, boxShadow: `0 0 16px ${accent}` }} />
+        {detail ? (
+          <span className="broadcast-event-detail font-sans text-[1.5vw] font-bold uppercase tracking-[0.22em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+            {detail}
+          </span>
+        ) : null}
+      </div>
     </div>
   )
 }
