@@ -20,13 +20,13 @@ export const EASE = {
   soft: 'sine.inOut',
 }
 
-function prefersReducedMotion() {
+export function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 // Counts `[data-count]` elements up from zero, preserving decimal places, so
 // stats "tick" onto screen like a real broadcast data drop.
-function countUp(tl: gsap.core.Timeline, root: HTMLElement, at: number) {
+export function countUp(tl: gsap.core.Timeline, root: HTMLElement, at: number) {
   root.querySelectorAll<HTMLElement>('[data-count]').forEach((el, i) => {
     const raw = el.dataset.count ?? ''
     const target = Number(raw)

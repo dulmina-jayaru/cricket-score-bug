@@ -1,7 +1,7 @@
 'use client'
 
 import { analytics, overs, scorecard, type GraphicCue, type MatchState, type Player, type Team } from '@/lib/cricket'
-import { Broadcast3D, type Broadcast3DMode } from './broadcast-3d'
+import { InningsSummaryScene, MatchIntroScene, WinnerScene } from './broadcast-scenes'
 import { CameraFeed } from './camera-feed'
 import { ARCard3D } from './ar-card-3d'
 import { EventTitle, MotionPanel, MotionSwap } from './broadcast-motion'
@@ -42,34 +42,16 @@ function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances
   if (!cue || cue.type === 'SCORE BUG') return null
 
   if (cue.type === 'MATCH INTRO' || cue.type === 'INNINGS SUMMARY' || cue.type === 'WINNER') {
-    if (ar3dEnabled) {
-      const mode = cue.type as Broadcast3DMode
-      return (
-        <div className="absolute inset-0">
-          <CameraFeed />
-          <Broadcast3D
-            mode={mode}
-            state={state}
-            homeLabel={state.home}
-            awayLabel={state.away}
-            homeColor={homeTeam?.color}
-            awayColor={awayTeam?.color}
-            homeLogoUrl={homeTeam?.logoUrl}
-            awayLogoUrl={awayTeam?.logoUrl}
-            reducedMotion={false}
-            transparent
-          />
-        </div>
-      )
-    }
-    return <div className="absolute inset-0 flex items-center justify-center bg-[#101d30]">
-      <MotionPanel key={cue.type} className="relative bg-[#0b1526]/95 px-8 py-5 text-center text-white">
-        <span data-motion="edge" className="absolute inset-y-0 left-0 w-1 bg-bug-gold" />
-        <p data-motion="item" className="text-[0.975cqw] font-bold tracking-[0.35em] text-bug-gold">2D CAMERA GRAPHIC</p>
-        <b data-motion="item" className="mt-2 block text-[3.3cqw] tracking-wider">{cue.title}</b>
-        {cue.detail ? <span data-motion="item" className="mt-1 block text-[1.425cqw] text-white/65">{cue.detail}</span> : null}
-      </MotionPanel>
-    </div>
+    const sceneKey = `${cue.type}:${cue.takeId ?? 0}`
+    const sceneProps = { state, homeTeam, awayTeam }
+    return (
+      <div className={`absolute inset-0 ${ar3dEnabled ? '' : 'bg-[#101d30]'}`}>
+        {ar3dEnabled ? <CameraFeed /> : null}
+        {cue.type === 'MATCH INTRO' ? <MatchIntroScene key={sceneKey} {...sceneProps} /> : null}
+        {cue.type === 'INNINGS SUMMARY' ? <InningsSummaryScene key={sceneKey} {...sceneProps} /> : null}
+        {cue.type === 'WINNER' ? <WinnerScene key={sceneKey} {...sceneProps} /> : null}
+      </div>
+    )
   }
 
   if (ar3dEnabled) {
