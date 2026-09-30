@@ -77,7 +77,7 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
     const derived = type==='WINNER' ? (state.result ?? `${state.batting} ${state.runs}-${state.wickets}`)
       : type==='INNINGS SUMMARY' ? `${state.batting} ${state.runs}-${state.wickets} · ${overs(state.legalBalls)} overs`
       : type==='MATCH INTRO' ? `${state.home} v ${state.away}` : undefined
-    const q:GraphicCue={type,title:type,detail:detail??derived??(type==='PLAYER CARD'?state.striker:undefined),playerStatMode:type==='PLAYER CARD'?playerStatMode:undefined}
+    const q:GraphicCue={type,title:type,detail:detail??derived??(type==='PLAYER CARD'?state.striker:undefined),playerStatMode:type==='PLAYER CARD'?playerStatMode:undefined,takeId:Date.now()}
     commit({...state,preview:q,program:state.autoTake?q:state.program})
   }
   function beginNextInnings(setup:NextInningsSetup){

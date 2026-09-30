@@ -10,7 +10,7 @@ export type Delivery = {
   id: string; kind: BallKind; runs: number; legal: boolean; label: string; batter: string; bowler: string
   dismissal?: DismissalKind; batterOut?: string; fielder?: string
 }
-export type GraphicCue = { type: string; title: string; detail?: string; playerStatMode?: 'career' | 'match' } | null
+export type GraphicCue = { type: string; title: string; detail?: string; playerStatMode?: 'career' | 'match'; takeId?: number } | null
 
 export type PlayerRole = 'batter' | 'bowler' | 'all-rounder' | 'wk-batter'
 export type BattingStyle = 'Right-hand bat' | 'Left-hand bat'

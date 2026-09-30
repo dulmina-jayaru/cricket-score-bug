@@ -1,8 +1,9 @@
 'use client'
 
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas } from '@react-three/fiber'
 import { Float, Html } from '@react-three/drei'
-import { Suspense, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
+import gsap from 'gsap'
 import type * as THREE from 'three'
 
 // A single reusable "AR broadcast card": a translucent glass panel with a
@@ -12,16 +13,18 @@ import type * as THREE from 'three'
 // object composited into camera space rather than a flat 2D box.
 function CardRig({ accent, width, panel, children }: { accent: string; width: number; panel: boolean; children: React.ReactNode }) {
   const group = useRef<THREE.Group>(null)
-  const start = useRef<number | null>(null)
-  useFrame((frameState) => {
-    if (!group.current) return
-    if (start.current === null) start.current = frameState.clock.elapsedTime
-    const t = Math.min(1, (frameState.clock.elapsedTime - start.current) / 0.55)
-    const eased = 1 - Math.pow(1 - t, 3)
-    group.current.scale.setScalar(0.6 + eased * 0.4)
-    group.current.position.y = -0.5 + eased * 0.5
-    group.current.rotation.x = (1 - eased) * 0.3
-  })
+  // Whip in from the left with a swing on Y, then overshoot and settle —
+  // the same motion language as the DOM graphics in broadcast-motion.tsx.
+  useEffect(() => {
+    const g = group.current
+    if (!g) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const tl = gsap.timeline()
+    tl.fromTo(g.position, { x: -2.4, y: -0.25 }, { x: 0, y: 0, duration: 0.8, ease: 'expo.out' }, 0)
+      .fromTo(g.rotation, { y: -0.9, x: 0.25, z: 0.06 }, { y: 0, x: 0, z: 0, duration: 1.1, ease: 'back.out(1.6)' }, 0)
+      .fromTo(g.scale, { x: 0.55, y: 0.55, z: 0.55 }, { x: 1, y: 1, z: 1, duration: 0.9, ease: 'back.out(1.8)' }, 0)
+    return () => { tl.kill() }
+  }, [])
   const height = width * 0.58
   return (
     <Float speed={1.1} rotationIntensity={0.05} floatIntensity={0.16}>
