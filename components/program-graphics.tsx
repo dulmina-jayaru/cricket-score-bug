@@ -27,7 +27,18 @@ function accentFor(type: string) {
 // When AR 3D is enabled, every graphic — not just the intro/summary/winner
 // scenes — is composited as an animated 3D card floating over the live
 // camera feed, instead of a flat overlay sitting on top of it.
-export function GraphicOverlay({ state, cue, playerIndex = {}, matchPerformances = [], playerStatMode = 'career', ar3dEnabled = true, homeTeam, awayTeam }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; matchPerformances?: MatchPerformance[]; playerStatMode?: 'career' | 'match'; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
+// Graphic type is sized in cqw so it scales with the monitor/output frame the
+// overlay sits in, rather than the browser window.
+export function GraphicOverlay(props: Parameters<typeof GraphicOverlayContent>[0]) {
+  if (!props.cue || props.cue.type === 'SCORE BUG') return null
+  return (
+    <div className="absolute inset-0 [container-type:size]">
+      <GraphicOverlayContent {...props} />
+    </div>
+  )
+}
+
+function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances = [], playerStatMode = 'career', ar3dEnabled = true, homeTeam, awayTeam }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; matchPerformances?: MatchPerformance[]; playerStatMode?: 'career' | 'match'; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
   if (!cue || cue.type === 'SCORE BUG') return null
 
   if (cue.type === 'MATCH INTRO' || cue.type === 'INNINGS SUMMARY' || cue.type === 'WINNER') {
@@ -54,9 +65,9 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, matchPerformances
     return <div className="absolute inset-0 flex items-center justify-center bg-[#101d30]">
       <MotionPanel key={cue.type} className="relative bg-[#0b1526]/95 px-8 py-5 text-center text-white">
         <span data-motion="edge" className="absolute inset-y-0 left-0 w-1 bg-bug-gold" />
-        <p data-motion="item" className="text-[0.65vw] font-bold tracking-[0.35em] text-bug-gold">2D CAMERA GRAPHIC</p>
-        <b data-motion="item" className="mt-2 block text-[2.2vw] tracking-wider">{cue.title}</b>
-        {cue.detail ? <span data-motion="item" className="mt-1 block text-[0.95vw] text-white/65">{cue.detail}</span> : null}
+        <p data-motion="item" className="text-[0.975cqw] font-bold tracking-[0.35em] text-bug-gold">2D CAMERA GRAPHIC</p>
+        <b data-motion="item" className="mt-2 block text-[3.3cqw] tracking-wider">{cue.title}</b>
+        {cue.detail ? <span data-motion="item" className="mt-1 block text-[1.425cqw] text-white/65">{cue.detail}</span> : null}
       </MotionPanel>
     </div>
   }
@@ -76,21 +87,17 @@ export function GraphicOverlay({ state, cue, playerIndex = {}, matchPerformances
         </div>
       )
     }
+    // Panels render as native DOM (not drei <Html transform>, which rasterizes
+    // the text into a scaled 3D plane and blurs it) so type stays pixel-sharp.
+    const panelKey = `${cue.type}:${cue.detail ?? ''}:${cue.takeId ?? 0}`
     return (
       <div className="absolute inset-0">
         <CameraFeed />
-        <ARCard3D
-          key={`${cue.type}:${cue.detail ?? ''}`}
-          accent={accent}
-          width={3.4}
-          panel
-        >
-          {cue.type === 'PLAYER CARD' ? (
-            <PlayerCardContent name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} performance={performanceFor(cue.detail, playerIndex, matchPerformances)} mode={cue.playerStatMode ?? playerStatMode} />
-          ) : (
-            <DataGraphicContent state={state} type={cue.type} />
-          )}
-        </ARCard3D>
+        {cue.type === 'PLAYER CARD' ? (
+          <PlayerCard key={panelKey} name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} performance={performanceFor(cue.detail, playerIndex, matchPerformances)} mode={cue.playerStatMode ?? playerStatMode} />
+        ) : (
+          <DataGraphic key={panelKey} state={state} type={cue.type} />
+        )}
       </div>
     )
   }
@@ -252,17 +259,17 @@ function PlayerCard({ name, entry, performance, mode }: { name: string; entry?: 
   const initials = (name || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   const accent = entry?.team.color || '#e9a928'
   return (
-    <div className="absolute inset-x-[3%] bottom-[22%]">
+    <div className="absolute inset-x-[3%] bottom-[30%]">
       <MotionPanel className="flex items-stretch overflow-hidden border-l-4 bg-[#0b1526]/95 text-white" style={{ borderColor: accent }}>
-        <div data-motion="edge" className="flex w-[12%] min-w-16 shrink-0 items-center justify-center text-[1.6vw] font-black" style={{ backgroundColor: accent }}>{initials}</div>
+        <div data-motion="edge" className="flex w-[12%] min-w-16 shrink-0 items-center justify-center text-[2.4cqw] font-black" style={{ backgroundColor: accent }}>{initials}</div>
         <div className="min-w-0 flex-1 p-3">
           <div data-motion="item" className="flex items-baseline gap-2">
-            <b className="truncate text-[1.4vw] tracking-wide">{name || '—'}</b>
-            {p?.jersey ? <span className="text-[0.7vw] text-white/50">#{p.jersey}</span> : null}
-            {p?.captain ? <span className="bg-[#e9a928] px-1 text-[0.55vw] font-black text-[#111923]">C</span> : null}
-            {p?.keeper ? <span className="bg-[#65c18c] px-1 text-[0.55vw] font-black text-[#111923]">WK</span> : null}
+            <b className="truncate text-[2.1cqw] tracking-wide">{name || '—'}</b>
+            {p?.jersey ? <span className="text-[1.05cqw] text-white/50">#{p.jersey}</span> : null}
+            {p?.captain ? <span className="bg-[#e9a928] px-1 text-[0.825cqw] font-black text-[#111923]">C</span> : null}
+            {p?.keeper ? <span className="bg-[#65c18c] px-1 text-[0.825cqw] font-black text-[#111923]">WK</span> : null}
           </div>
-          <p data-motion="item" className="text-[0.75vw] text-white/60">
+          <p data-motion="item" className="text-[1.125cqw] text-white/60">
             {entry?.team.name ?? ''}{p ? ` · ${p.role}` : ''}{p?.battingStyle ? ` · ${p.battingStyle}` : ''}
             {p?.bowlingStyle && p.bowlingStyle !== 'None' ? ` · ${p.bowlingStyle}` : ''}
           </p>
@@ -281,7 +288,7 @@ function PlayerCard({ name, entry, performance, mode }: { name: string; entry?: 
               <CardStat label="WKTS" value={s.wickets} /><CardStat label="BEST" value={s.bestBowling} />
             </MotionSwap>
           ) : (
-            <p data-motion="item" className="mt-2 text-[0.75vw] text-[#e9a928]">No saved {mode} data for this player.</p>
+            <p data-motion="item" className="mt-2 text-[1.125cqw] text-[#e9a928]">No saved {mode} data for this player.</p>
           )}
         </div>
       </MotionPanel>
@@ -289,7 +296,7 @@ function PlayerCard({ name, entry, performance, mode }: { name: string; entry?: 
   )
 }
 function CardStat({ label, value }: { label: string; value: number | string }) {
-  return <div><div className="text-[0.95vw] font-black tabular-nums text-[#e9a928]" data-count={countAttr(value)}>{value}</div><div className="text-[0.5vw] tracking-widest text-white/45">{label}</div></div>
+  return <div><div className="text-[1.425cqw] font-black tabular-nums text-[#e9a928]" data-count={countAttr(value)}>{value}</div><div className="text-[0.75cqw] tracking-widest text-white/45">{label}</div></div>
 }
 
 function DataGraphic({ state, type }: { state: MatchState; type: string }) {
@@ -297,37 +304,37 @@ function DataGraphic({ state, type }: { state: MatchState; type: string }) {
   const card = scorecard(state)
   const maxOver = Math.max(6, ...a.perOver.map((x) => x.runs))
   return (
-    <div className="absolute inset-x-[4%] top-[6%] bottom-[22%] flex flex-col justify-center">
-      <MotionPanel className="relative bg-[#0f1a2e]/95 p-[1.2vw] pl-[calc(1.2vw+4px)] text-white">
+    <div className="absolute inset-x-[4%] top-[6%] bottom-[30%] flex flex-col justify-center">
+      <MotionPanel className="relative bg-[#0f1a2e]/95 p-[1.8cqw] pl-[calc(1.8cqw+4px)] text-white">
         <span data-motion="edge" className="absolute inset-y-0 left-0 w-1 bg-bug-orange" />
         <div data-motion="item" className="mb-2 flex items-center gap-2">
-          <span className="bg-bug-orange px-2 py-0.5 text-[0.6vw] font-black tracking-widest text-[#111923]">{type}</span>
-          <b className="text-[0.8vw] tracking-wide">{state.bowling} v {state.batting}</b>
+          <span className="bg-bug-orange px-2 py-0.5 text-[0.9cqw] font-black tracking-widest text-[#111923]">{type}</span>
+          <b className="text-[1.2cqw] tracking-wide">{state.bowling} v {state.batting}</b>
         </div>
 
         {type === 'PARTNERSHIP' ? (
           <div className="flex items-end justify-between">
-            <div><p className="text-[1.4vw] font-black">{a.partnershipNames[0]} &amp; {a.partnershipNames[1]}</p><p className="text-[0.7vw] text-white/60">CURRENT PARTNERSHIP</p></div>
-            <b className="text-[2.2vw] text-bug-gold">{a.partnershipRuns}<small className="text-[1vw] text-white/70"> ({a.partnershipBalls})</small></b>
+            <div><p className="text-[2.1cqw] font-black">{a.partnershipNames[0]} &amp; {a.partnershipNames[1]}</p><p className="text-[1.05cqw] text-white/60">CURRENT PARTNERSHIP</p></div>
+            <b className="text-[3.3cqw] text-bug-gold">{a.partnershipRuns}<small className="text-[1.5cqw] text-white/70"> ({a.partnershipBalls})</small></b>
           </div>
         ) : null}
 
         {type === 'TARGET' ? (
           <div className="flex items-end justify-between">
-            <div><p className="text-[0.7vw] text-white/60">{state.batting} NEED</p><p className="text-[2.2vw] font-black text-bug-gold">{a.runsNeeded ?? '—'}<small className="text-[1vw] text-white/70"> runs</small></p></div>
-            <div className="text-right"><p className="text-[0.7vw] text-white/60">FROM</p><p className="text-[1.4vw] font-black">{a.ballsLeft} balls</p><p className="text-[0.7vw] text-white/60">REQ {a.requiredRate !== undefined ? a.requiredRate.toFixed(2) : '—'} · PROJ {a.projected}</p></div>
+            <div><p className="text-[1.05cqw] text-white/60">{state.batting} NEED</p><p className="text-[3.3cqw] font-black text-bug-gold">{a.runsNeeded ?? '—'}<small className="text-[1.5cqw] text-white/70"> runs</small></p></div>
+            <div className="text-right"><p className="text-[1.05cqw] text-white/60">FROM</p><p className="text-[2.1cqw] font-black">{a.ballsLeft} balls</p><p className="text-[1.05cqw] text-white/60">REQ {a.requiredRate !== undefined ? a.requiredRate.toFixed(2) : '—'} · PROJ {a.projected}</p></div>
           </div>
         ) : null}
 
         {type === 'RECENT OVERS' ? (
           <div>
-            <p className="mb-2 text-[0.7vw] text-white/60">RUNS PER OVER (LAST 8)</p>
-            <div className="flex h-[6vw] items-end gap-1.5">
+            <p className="mb-2 text-[1.05cqw] text-white/60">RUNS PER OVER (LAST 8)</p>
+            <div className="flex h-[9cqw] items-end gap-1.5">
               {a.perOver.slice(-8).map((o) => (
                 <div key={o.over} className="flex flex-1 flex-col items-center justify-end gap-1">
-                  <b className="text-[0.6vw] text-bug-gold">{o.runs}</b>
+                  <b className="text-[0.9cqw] text-bug-gold">{o.runs}</b>
                   <div data-motion="bar" className={`w-full ${o.wickets ? 'bg-[#d94f4f]' : 'bg-bug-gold'}`} style={{ height: `${(o.runs / maxOver) * 100}%`, minHeight: 3 }} />
-                  <small className="text-[0.55vw] text-white/50">{o.over}</small>
+                  <small className="text-[0.825cqw] text-white/50">{o.over}</small>
                 </div>
               ))}
             </div>
@@ -336,13 +343,13 @@ function DataGraphic({ state, type }: { state: MatchState; type: string }) {
 
         {type === 'SCORECARD' ? (
           <div className="flex items-center justify-between">
-            <div><p className="text-[1.8vw] font-black">{state.batting} {state.runs}-{state.wickets}</p><p className="text-[0.7vw] text-white/60">{overs(state.legalBalls)} OVERS · RR {(state.legalBalls ? state.runs / (state.legalBalls / 6) : 0).toFixed(2)}</p></div>
-            <div className="text-right text-[0.7vw]"><p>EXTRAS {a.extras.total}</p><p className="text-white/60">wd {a.extras.wides} · nb {a.extras.noballs} · b {a.extras.byes} · lb {a.extras.legbyes}</p><p className="text-white/60">PROJ {a.projected}</p></div>
+            <div><p className="text-[2.7cqw] font-black">{state.batting} {state.runs}-{state.wickets}</p><p className="text-[1.05cqw] text-white/60">{overs(state.legalBalls)} OVERS · RR {(state.legalBalls ? state.runs / (state.legalBalls / 6) : 0).toFixed(2)}</p></div>
+            <div className="text-right text-[1.05cqw]"><p>EXTRAS {a.extras.total}</p><p className="text-white/60">wd {a.extras.wides} · nb {a.extras.noballs} · b {a.extras.byes} · lb {a.extras.legbyes}</p><p className="text-white/60">PROJ {a.projected}</p></div>
           </div>
         ) : null}
 
         {type === 'BATTING CARD' ? (
-          <table className="w-full text-[0.75vw]">
+          <table className="w-full text-[1.125cqw]">
             <thead><tr className="text-left text-white/50"><th className="font-normal">BATTER</th><th className="w-[10%] text-right font-normal">R</th><th className="w-[10%] text-right font-normal">B</th><th className="w-[8%] text-right font-normal">4s</th><th className="w-[8%] text-right font-normal">6s</th><th className="w-[14%] text-right font-normal">SR</th></tr></thead>
             <tbody>
               {card.batters.slice(0, 7).map((b) => (
@@ -358,7 +365,7 @@ function DataGraphic({ state, type }: { state: MatchState; type: string }) {
         ) : null}
 
         {type === 'BOWLING CARD' ? (
-          <table className="w-full text-[0.75vw]">
+          <table className="w-full text-[1.125cqw]">
             <thead><tr className="text-left text-white/50"><th className="font-normal">BOWLER</th><th className="w-[12%] text-right font-normal">O</th><th className="w-[12%] text-right font-normal">R</th><th className="w-[12%] text-right font-normal">W</th><th className="w-[14%] text-right font-normal">ECON</th></tr></thead>
             <tbody>
               {card.bowlers.slice(0, 7).map((b) => (
