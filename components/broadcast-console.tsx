@@ -310,7 +310,7 @@ function ProgramVisual({state,cue,playerIndex,matchPerformances,playerStatMode,a
   return <div className="relative flex h-full items-end overflow-hidden bg-[#1b2532] pb-2">
   <div className="absolute inset-0 grid grid-cols-8 opacity-15">{Array.from({length:8}).map((_,i)=><div key={i} className="border-r border-white"/>)}</div>
   <GraphicOverlay state={state} cue={cue} playerIndex={playerIndex} matchPerformances={matchPerformances} playerStatMode={playerStatMode} ar3dEnabled={ar3dEnabled} homeTeam={homeTeam} awayTeam={awayTeam}/>
-  <div className="relative z-20 w-full"><ScoreBug state={state}/></div>
+  {!['MATCH INTRO','INNINGS SUMMARY','WINNER'].includes(cue?.type ?? '') && <div className="relative z-20 w-full"><ScoreBug state={state}/></div>}
   </div>
   }
 function Monitor({title,color,children}:{title:string;color:string;cue:GraphicCue;children:React.ReactNode}){return <section className="border border-[#29313c] bg-[#111923]"><div className="flex h-8 items-center justify-between border-b border-[#29313c] px-3 text-[10px] font-bold tracking-[.18em]"><span className="flex items-center gap-2"><Circle size={8} fill={color} color={color}/>{title}</span><Video size={13} className="text-[#8995a5]"/></div><div className="aspect-video">{children}</div></section>}

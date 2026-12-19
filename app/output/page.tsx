@@ -39,9 +39,11 @@ export default function OutputPage() {
       <div className="absolute inset-0">
         <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} matchPerformances={matchPerformances} playerStatMode={state.program?.playerStatMode ?? 'career'} ar3dEnabled={state.ar3dEnabled !== false} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>
-      <div className="absolute inset-x-0 bottom-[4%]">
-        <ScoreBug state={state} />
-      </div>
+      {!['MATCH INTRO','INNINGS SUMMARY','WINNER'].includes(state.program?.type ?? '') && (
+        <div className="absolute inset-x-0 bottom-[4%]">
+          <ScoreBug state={state} />
+        </div>
+      )}
     </main>
   )
 }
