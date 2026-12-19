@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { IndiaFlag, NewZealandFlag } from './flags'
@@ -17,6 +17,20 @@ export function ScoreBug({ state }: { state: MatchState }) {
   const currentOver = state.deliveries.slice(-6)
   const scope = useRef<HTMLDivElement>(null)
   const lastBallId = currentOver.at(-1)?.id
+
+  useLayoutEffect(() => {
+    const bug = scope.current
+    const monitor = bug?.parentElement
+    if (!bug || !monitor) return
+
+    const fit = (width: number) => {
+      bug.style.transform = `scale(${width / bug.offsetWidth})`
+    }
+    fit(monitor.clientWidth)
+    const observer = new ResizeObserver(([entry]) => fit(entry.contentRect.width))
+    observer.observe(monitor)
+    return () => observer.disconnect()
+  }, [])
 
   // Build-in: orange rails draw across, then segments rise in left to right.
   useGSAP(() => {
@@ -42,7 +56,7 @@ export function ScoreBug({ state }: { state: MatchState }) {
     gsap.fromTo(gsap.utils.selector(scope)('[data-bug="ball"]:last-child'), { scale: 0, rotate: -90 }, { scale: 1, rotate: 0, duration: 0.55, ease: 'back.out(2.4)' })
   }, { scope, dependencies: [lastBallId] })
 
-  return <div ref={scope} data-scorebug className="absolute left-0 z-20 select-none overflow-hidden font-condensed" style={{ bottom: '4%', width: 880, transformOrigin: 'bottom left', transform: 'scale(tan(atan2(100cqw, 880px)))' }}>
+  return <div ref={scope} data-scorebug className="absolute left-0 z-20 select-none overflow-hidden font-condensed" style={{ bottom: '4%', width: 880, transformOrigin: 'bottom left', transform: 'scale(0)' }}>
     <div data-bug="rail" className="h-0.5 bg-bug-orange" />
     <div className="flex h-[62px] w-full items-stretch">
       <div data-bug="seg" className="flex"><FlagBox>{state.batting === 'IND' ? <IndiaFlag className="h-8 w-12" /> : <NewZealandFlag className="h-8 w-12" />}</FlagBox><Bolt left="white" right="navy" /></div>
