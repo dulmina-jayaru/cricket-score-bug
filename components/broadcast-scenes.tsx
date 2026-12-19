@@ -28,7 +28,7 @@ function Crest({ team, size = 8 }: { team: Side; size?: number }) {
 }
 
 // The operator's take key remounts this frame. Live deliveries update in place.
-function Studio({ title, detail, footer, children }: { title: string; detail: string; footer: string; children: ReactNode }) {
+export function Studio({ title, detail, footer, children }: { title: string; detail: string; footer: string; children: ReactNode }) {
   const scope = useRef<HTMLDivElement>(null)
   useGSAP(() => {
     if (prefersReducedMotion()) return

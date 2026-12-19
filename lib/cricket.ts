@@ -81,7 +81,8 @@ export type MatchState = {
   // Innings 1 by default. Older persisted states omit these, so always read
   // them through the `currentInnings` / `completedInnings` helpers below.
   innings?: number
-  innings1?: InningsSummary
+  portraits?: Record<string, string>
+  innings1?: InningsSummary & { deliveries?: Delivery[] }
   result?: string
   matchOver?: boolean
 }
@@ -135,7 +136,7 @@ export function startNextInnings(s: MatchState, setup: NextInningsSetup): MatchS
   }
   return {
     ...s,
-    innings: 2, innings1: summary, target: s.runs + 1,
+    innings: 2, innings1: { ...summary, deliveries: s.deliveries }, target: s.runs + 1,
     batting: s.bowling, bowling: s.batting,
     runs: 0, wickets: 0, legalBalls: 0,
     striker: setup.striker, nonStriker: setup.nonStriker, bowler: setup.bowler,

@@ -3,7 +3,7 @@
 import { analytics, overs, scorecard, type GraphicCue, type MatchState, type Player, type Team } from '@/lib/cricket'
 import { InningsSummaryScene, MatchIntroScene, WinnerScene } from './broadcast-scenes'
 import { CameraFeed } from './camera-feed'
-import { ARCard3D } from './ar-card-3d'
+import { StudioData, fullFrame } from './studio-data'
 import { EventTitle, MotionPanel, MotionSwap } from './broadcast-motion'
 import type { MatchPerformance } from '@/app/api/performances/route'
 
@@ -41,12 +41,13 @@ export function GraphicOverlay(props: Parameters<typeof GraphicOverlayContent>[0
 function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances = [], playerStatMode = 'career', ar3dEnabled = true, homeTeam, awayTeam }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; matchPerformances?: MatchPerformance[]; playerStatMode?: 'career' | 'match'; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
   if (!cue || cue.type === 'SCORE BUG') return null
 
-  if (cue.type === 'MATCH INTRO' || cue.type === 'INNINGS SUMMARY' || cue.type === 'WINNER') {
+  if (fullFrame(cue)) {
     const sceneKey = `${cue.type}:${cue.takeId ?? 0}`
     const sceneProps = { state, homeTeam, awayTeam }
     return (
       <div className={`absolute inset-0 ${ar3dEnabled ? '' : 'bg-[#101d30]'}`}>
         {ar3dEnabled ? <CameraFeed /> : null}
+        <StudioData key={`data:${sceneKey}`} state={state} cue={cue} entry={playerIndex[cue.detail ?? '']} />
         {cue.type === 'MATCH INTRO' ? <MatchIntroScene key={sceneKey} {...sceneProps} /> : null}
         {cue.type === 'INNINGS SUMMARY' ? <InningsSummaryScene key={sceneKey} {...sceneProps} /> : null}
         {cue.type === 'WINNER' ? <WinnerScene key={sceneKey} {...sceneProps} /> : null}

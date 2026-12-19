@@ -1,6 +1,7 @@
 'use client'
 
 import useSWR from 'swr'
+import { fullFrame } from '@/components/studio-data'
 import { ScoreBug } from '@/components/score-bug'
 import { GraphicOverlay, type PlayerIndex } from '@/components/program-graphics'
 import { demoMatch, type MatchState, type Player, type Team } from '@/lib/cricket'
@@ -30,7 +31,7 @@ export default function OutputPage() {
   const awayTeam = teams.find((t) => t.shortName === state.away)
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#182231]">
+    <main className="grid h-dvh place-items-center overflow-hidden bg-[#0b1018]"><div className="relative aspect-video w-[min(100vw,177.77778dvh)] overflow-hidden bg-[#182231] [container-type:inline-size]">
       {error ? (
         <p className="absolute left-4 top-4 z-20 bg-[#d94f4f] px-3 py-1 text-xs font-bold text-white">
           OUTPUT OFFLINE — RETRYING
@@ -39,11 +40,11 @@ export default function OutputPage() {
       <div className="absolute inset-0">
         <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} matchPerformances={matchPerformances} playerStatMode={state.program?.playerStatMode ?? 'career'} ar3dEnabled={state.ar3dEnabled !== false} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>
-      {!['MATCH INTRO','INNINGS SUMMARY','WINNER'].includes(state.program?.type ?? '') && (
-        <div className="absolute inset-x-0 bottom-[4%]">
+      {!fullFrame(state.program) && (
+        <div className="studio-score absolute inset-x-0 bottom-[4%]" style={{zoom:'tan(atan2(100cqw, 880px))'}}>
           <ScoreBug state={state} />
         </div>
       )}
-    </main>
+    </div></main>
   )
 }
