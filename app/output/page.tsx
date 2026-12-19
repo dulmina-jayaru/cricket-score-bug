@@ -41,9 +41,7 @@ export default function OutputPage() {
         <GraphicOverlay state={state} cue={state.program} playerIndex={playerIndex} matchPerformances={matchPerformances} playerStatMode={state.program?.playerStatMode ?? 'career'} ar3dEnabled={state.ar3dEnabled !== false} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>
       {!fullFrame(state.program) && (
-        <div className="studio-score absolute inset-x-0 bottom-[4%]" style={{zoom:'tan(atan2(100cqw, 880px))'}}>
-          <ScoreBug state={state} />
-        </div>
+        <ScoreBug state={state} />
       )}
     </div></main>
   )

@@ -2,12 +2,6 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-.studio-score { zoom: 0.38; }
-@container (min-width: 430px) { .studio-score { zoom: 0.5; } }
-@container (min-width: 560px) { .studio-score { zoom: 0.65; } }
-@container (min-width: 720px) { .studio-score { zoom: 0.8; } }
-@container (min-width: 900px) { .studio-score { zoom: 1; } }
-@container (min-width: 1440px) { .studio-score { zoom: 1.55; } }
 .studio-trend { --chart-1: var(--color-bug-gold); --chart-2: #8fb7e6; }
 
 @custom-variant dark (&:is(.dark *));

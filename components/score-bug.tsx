@@ -42,9 +42,9 @@ export function ScoreBug({ state }: { state: MatchState }) {
     gsap.fromTo(gsap.utils.selector(scope)('[data-bug="ball"]:last-child'), { scale: 0, rotate: -90 }, { scale: 1, rotate: 0, duration: 0.55, ease: 'back.out(2.4)' })
   }, { scope, dependencies: [lastBallId] })
 
-  return <div ref={scope} className="w-full min-w-0 select-none overflow-hidden font-condensed">
+  return <div ref={scope} data-scorebug className="absolute left-0 z-20 select-none overflow-hidden font-condensed" style={{ bottom: '4%', width: 880, transformOrigin: 'bottom left', transform: 'scale(tan(atan2(100cqw, 880px)))' }}>
     <div data-bug="rail" className="h-0.5 bg-bug-orange" />
-    <div className="flex min-h-[54px] w-full items-stretch">
+    <div className="flex h-[62px] w-full items-stretch">
       <div data-bug="seg" className="flex"><FlagBox>{state.batting === 'IND' ? <IndiaFlag className="h-8 w-12" /> : <NewZealandFlag className="h-8 w-12" />}</FlagBox><Bolt left="white" right="navy" /></div>
       <section data-bug="seg" className="flex min-w-0 flex-1 flex-col justify-center gap-1 bg-bug-navy px-3 text-white">
         <Batter name={state.nonStriker} runs={state.nonStrikerRuns} balls={state.nonStrikerBalls} />
@@ -52,7 +52,7 @@ export function ScoreBug({ state }: { state: MatchState }) {
       </section>
       <div data-bug="seg" className="flex min-w-0 flex-[1.15]"><Bolt left="navy" right="cream" />
       <section className="flex min-w-0 flex-1 flex-col items-center justify-center bg-bug-cream px-2 text-bug-navy">
-        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[clamp(10px,1.1vw,16px)] font-bold"><span>{state.bowling} v <strong>{state.batting}</strong></span><span data-bug="score" className="relative inline-flex overflow-hidden rounded-sm text-white"><b className="bg-bug-magenta px-2 py-0.5 text-[clamp(15px,1.5vw,20px)] leading-none tabular-nums">{state.runs}-{state.wickets}</b><b className="flex items-center bg-bug-gold px-1.5">P</b><span data-bug="flash" aria-hidden className="invisible absolute inset-0 bg-gradient-to-r from-transparent via-white/80 to-transparent" /></span><span>{overs(state.legalBalls)} <small>OVERS</small></span></div>
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-sm font-bold"><span>{state.bowling} v <strong>{state.batting}</strong></span><span data-bug="score" className="relative inline-flex overflow-hidden rounded-sm text-white"><b className="bg-bug-magenta px-2 py-0.5 text-xl leading-none tabular-nums">{state.runs}-{state.wickets}</b><b className="flex items-center bg-bug-gold px-1.5">P</b><span data-bug="flash" aria-hidden className="invisible absolute inset-0 bg-gradient-to-r from-transparent via-white/80 to-transparent" /></span><span>{overs(state.legalBalls)} <small>OVERS</small></span></div>
         <strong className="text-xs">RUN RATE {runRate(state)}</strong>
       </section><Bolt left="navy" right="cream" flip /></div>
       <section data-bug="seg" className="flex min-w-0 flex-1 flex-col justify-center gap-1 bg-bug-navy px-3 text-white">
@@ -64,6 +64,6 @@ export function ScoreBug({ state }: { state: MatchState }) {
     </div><div data-bug="rail" className="h-0.5 bg-bug-orange" />
   </div>
 }
-function FlagBox({children}:{children:React.ReactNode}) { return <div className="flex w-[clamp(44px,6vw,76px)] shrink-0 items-center justify-center overflow-hidden bg-white">{children}</div> }
-function Batter({name,runs,balls,strike}:{name:string;runs:number;balls:number;strike?:boolean}) { return <div className="flex min-w-0 items-center gap-1.5 leading-none"><span className="w-2 shrink-0 text-bug-gold">{strike?'◆':''}</span><b className="min-w-0 flex-1 truncate text-[clamp(11px,1.2vw,16px)]">{name}</b><b>{runs}</b><span className="text-[10px] text-white/60">{balls}</span></div> }
+function FlagBox({children}:{children:React.ReactNode}) { return <div className="flex w-16 shrink-0 items-center justify-center overflow-hidden bg-white">{children}</div> }
+function Batter({name,runs,balls,strike}:{name:string;runs:number;balls:number;strike?:boolean}) { return <div className="flex min-w-0 items-center gap-1.5 leading-none"><span className="w-2 shrink-0 text-bug-gold">{strike?'◆':''}</span><b className="min-w-0 flex-1 truncate text-base">{name}</b><b>{runs}</b><span className="text-[10px] text-white/60">{balls}</span></div> }
 function Bolt({left,right,flip}:{left:'white'|'navy';right:'navy'|'cream';flip?:boolean}) { const c={white:'#fff',navy:'#16233f',cream:'#f4f0e8'}; return <div className="w-4 shrink-0" style={{backgroundColor:c[right],transform:flip?'scaleX(-1)':undefined}} aria-hidden><svg viewBox="0 0 18 100" preserveAspectRatio="none" className="h-full w-full"><polygon points="0,0 12,0 7,25 15,50 7,75 12,100 0,100" fill={c[left]}/><polygon points="12,0 16,0 11,25 18,50 11,75 16,100 12,100 8,75 15,50 8,25" fill="#f5a623"/></svg></div> }
