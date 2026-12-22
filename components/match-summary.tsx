@@ -1,9 +1,14 @@
-import { Trophy } from 'lucide-react'
-import { overs, resultText, scorecard, type MatchState, type BatterCard, type BowlerCard } from '@/lib/cricket'
+import { Permanent_Marker } from 'next/font/google'
+import { overs, resultText, scorecard, type MatchState, type BatterCard, type BowlerCard, type Team } from '@/lib/cricket'
+import styles from './match-summary.module.css'
 
+const marker = Permanent_Marker({weight:'400', subsets:['latin']})
 type Performance = { name: string; team: string; bat?: BatterCard; bowl?: BowlerCard }
 const wicketValue = 20
 const points = (p: Performance) => (p.bat?.runs ?? 0) + wicketValue * (p.bowl?.wickets ?? 0)
+const economy = (b: BowlerCard) => b.balls ? b.runs * 6 / b.balls : Infinity
+const compareBowling = (a: BowlerCard,b: BowlerCard) => b.wickets-a.wickets || economy(a)-economy(b) || b.balls-a.balls || a.runs-b.runs
+const rate = (b: BowlerCard) => b.balls ? b.economy.toFixed(2) : '—'
 
 export function matchHighlights(state: MatchState) {
   const players = new Map<string, Performance>()
@@ -18,37 +23,57 @@ export function matchHighlights(state: MatchState) {
     const { batters, bowlers } = scorecard({ ...state, deliveries: side.deliveries ?? [], striker: '', nonStriker: '', bowler: '' })
     for (const b of batters) player(side.batting, b.name).bat = b
     for (const b of bowlers) player(side.bowling, b.name).bowl = b
-    const batter = batters.sort((a,b) => b.runs-a.runs || a.balls-b.balls)[0]
-    const bowler = bowlers.sort((a,b) => b.wickets-a.wickets || a.runs-b.runs || b.balls-a.balls)[0]
-    return { side, batter, bowler }
+    batters.sort((a,b) => b.runs-a.runs || a.balls-b.balls)
+    bowlers.sort(compareBowling)
+    return { side, batters:batters.slice(0,3), bowlers:bowlers.slice(0,3) }
   })
   const ranked = [...players.values()].filter(p => p.name && points(p)>0).sort((a,b) => points(b)-points(a) || (b.bat?.runs ?? 0)-(a.bat?.runs ?? 0) || (b.bat?.strikeRate ?? 0)-(a.bat?.strikeRate ?? 0) || (a.bowl?.runs ?? 0)-(b.bowl?.runs ?? 0))
-  return { summaries, best: ranked[0] }
+  const bestBowler = summaries.flatMap(({side,bowlers}) => bowlers.map(b => ({...b, team:side.bowling})))
+    .filter(b => b.name && (b.balls || b.wickets)).sort(compareBowling)[0]
+  return { summaries, best: ranked[0], bestBowler }
 }
 
-export function MatchSummary({state, broadcast=false}: {state: MatchState; broadcast?: boolean}) {
-  const { summaries, best } = matchHighlights(state)
-  const clip = broadcast ? 'truncate' : 'break-words'
-  return <section aria-label="Match summary" className={`min-w-0 bg-bug-navy text-bug-cream tabular-nums ${broadcast?'':'text-sm'}`}>
-    <header className="bg-bug-navy-2 px-[1em] py-[.7em]">
-      <h2 className="text-[.85em] font-bold tracking-widest text-bug-gold">MATCH SUMMARY</h2>
-      <p className={`text-[1.4em] font-bold ${clip}`}>{resultText(state) ?? 'Match ended · No result'}</p>
-    </header>
-    {summaries.map(({side,batter,bowler},i)=><div key={i} className="border-b border-bug-cream/20 px-[1em] py-[.65em]">
-      <div className="flex items-baseline justify-between gap-2 text-[1.3em] font-bold"><span className={clip}>{side.batting}</span><span className="shrink-0">{side.runs}/{side.wickets} <small className="font-normal opacity-80">({overs(side.legalBalls)} ov)</small></span></div>
-      {batter && bowler ? <div className="grid grid-cols-2 gap-3">
-        <div className={clip}><span className="block text-[.82em] text-bug-gold">Top batter</span>{batter.name} <b>{batter.runs}{!batter.out && '*'} ({batter.balls})</b></div>
-        <div className={`text-right ${clip}`}><span className="block text-[.82em] text-bug-gold">Top bowler · {side.bowling}</span>{bowler.name} <b>{bowler.wickets}/{bowler.runs} ({bowler.overs})</b></div>
-      </div> : <p>No delivery details available</p>}
-    </div>)}
-    <div className="flex items-center gap-[.8em] bg-bug-gold px-[1em] py-[.75em] text-bug-navy">
-      <Trophy aria-hidden className="size-[2em] shrink-0"/>
-      <div className="min-w-0">
-        <h3 className="text-[.85em] font-bold tracking-widest">BEST PERFORMER</h3>
-        {best ? <><p className={`text-[1.35em] font-bold ${clip}`}>{best.name} · {best.team}</p>
-          <p>{[best.bat && `${best.bat.runs} off ${best.bat.balls} balls`, best.bowl && `${best.bowl.wickets}/${best.bowl.runs} in ${best.bowl.overs} ov`].filter(Boolean).join(' · ')}</p></> : <p>No runs or credited wickets recorded</p>}
+function Leaders({batters,bowlers}: ReturnType<typeof matchHighlights>['summaries'][number]) {
+  if (!batters.length && !bowlers.length) return <p>No delivery details available</p>
+  return <div className={styles.columns}>
+    <table aria-label="Leading batters"><thead><tr><th>Batter</th><th>Runs</th><th>Balls</th></tr></thead>
+      <tbody>{batters.map(b=><tr key={b.name}><th scope="row">{b.name}</th><td>{b.runs}{!b.out && '*'}</td><td>{b.balls}</td></tr>)}</tbody>
+    </table>
+    <table aria-label="Leading bowlers"><thead><tr><th>Bowler</th><th>W/R</th><th>Econ</th></tr></thead>
+      <tbody>{bowlers.map(b=><tr key={b.name}><th scope="row">{b.name}</th><td>{b.wickets}/{b.runs}</td><td>{rate(b)}</td></tr>)}</tbody>
+    </table>
+  </div>
+}
+
+type Props = {state: MatchState; broadcast?: boolean; homeTeam?: Team; awayTeam?: Team}
+export function MatchSummary({state,broadcast=false,homeTeam,awayTeam}: Props) {
+  const { summaries, best, bestBowler } = matchHighlights(state)
+  const team = (code:string) => [homeTeam,awayTeam].find(t=>t?.shortName===code)
+  return <section aria-label="Match summary" className={`${styles.frame} ${broadcast?styles.air:styles.panel}`}>
+    <div className={styles.content}>
+      <header>
+        <h2 className={marker.className}>Match Summary</h2>
+        <p>{homeTeam?.name || state.home} v {awayTeam?.name || state.away}</p>
+      </header>
+      {summaries.map((summary,i)=>{
+        const {side}=summary
+        const club=team(side.batting)
+        return <section key={i}>
+          <h3 className={styles.strip}>
+            {club?.logoUrl && <img alt="" src={club.logoUrl}/>}
+            <strong>{club?.name || side.batting}</strong>
+            <span>{overs(side.legalBalls)} overs</span>
+            <b aria-label={`${side.runs} runs for ${side.wickets} wickets`}>{side.wickets}-{side.runs}</b>
+          </h3>
+          <Leaders {...summary}/>
+        </section>
+      })}
+      <div className={styles.awards}>
+        <div><h3>Best performer</h3>{best ? <><strong>{best.name} · {best.team}</strong><p>{[best.bat && `${best.bat.runs} off ${best.bat.balls}`, best.bowl && `${best.bowl.wickets}/${best.bowl.runs} in ${best.bowl.overs} ov`].filter(Boolean).join(' · ')}</p></> : 'No runs or wickets'}</div>
+        <div><h3>Best bowler</h3>{bestBowler ? <><strong>{bestBowler.name} · {bestBowler.team}</strong><p>{bestBowler.wickets}/{bestBowler.runs} in {bestBowler.overs} ov · Econ {rate(bestBowler)}</p></> : 'No eligible spells'}</div>
       </div>
+      <footer className={styles.strip}>{resultText(state) ?? 'Match ended · No result'}</footer>
     </div>
-    {!broadcast && best && <p className="px-3 py-2 text-xs text-bug-cream/80">Ranking: 1 point per run and {wicketValue} per wicket across both innings.</p>}
+    {!broadcast && <details className={styles.rules}><summary>How awards are ranked</summary>Best performer: 1 point per run and {wicketValue} per credited wicket. Best bowler: most wickets, then lowest economy, then most legal balls. A star means not out.</details>}
   </section>
 }

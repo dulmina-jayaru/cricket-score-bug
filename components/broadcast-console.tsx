@@ -145,7 +145,7 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
       <aside className={`min-w-0 bg-[#0e151f] md:col-start-2 md:row-start-1 md:row-span-2 md:sticky md:top-0 md:max-h-dvh md:self-start md:overflow-y-auto ${state.matchOver?'max-md:row-start-1':''}`}>
         <nav className="grid grid-cols-3 border-b border-[#29313c]">{(['score','graphics','match'] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={`h-12 text-xs font-bold uppercase tracking-wider ${tab===t?'border-b-2 border-[#e9a928] bg-[#182231] text-white':'text-[#8995a5]'}`}>{t}</button>)}</nav>
         {(tab==='match'||(tab==='score'&&state.matchOver))&&<div className="grid gap-3 border-b border-[#29313c] p-4">
-          {state.matchOver&&<><MatchSummary state={state}/><button className="h-11 border border-bug-gold text-sm font-bold text-bug-gold" onClick={()=>cue('MATCH SUMMARY',state.result)}>{state.autoTake?'SHOW':'PREVIEW'} MATCH SUMMARY</button></>}
+          {state.matchOver&&<><MatchSummary state={state} homeTeam={homeTeam} awayTeam={awayTeam}/><button className="h-11 border border-bug-gold text-sm font-bold text-bug-gold" onClick={()=>cue('MATCH SUMMARY',state.result)}>{state.autoTake?'SHOW':'PREVIEW'} MATCH SUMMARY</button></>}
           <button onClick={()=>setAction('new')} className="h-11 bg-[#e9a928] font-bold text-[#111923]">NEW MATCH</button>
         </div>}
         {tab==='score' && !state.matchOver ? <ScoreControls ball={ball} state={state} commit={commit} teams={teams} spellBalls={spellBalls}/> : null}

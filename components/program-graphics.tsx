@@ -42,8 +42,8 @@ export function GraphicOverlay(props: Parameters<typeof GraphicOverlayContent>[0
 function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances = [], playerStatMode = 'career', ar3dEnabled = true, homeTeam, awayTeam }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; matchPerformances?: MatchPerformance[]; playerStatMode?: 'career' | 'match'; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
   if (!cue || cue.type === 'SCORE BUG') return null
 
-  if (cue.type === 'MATCH SUMMARY') return <div className="absolute inset-0 flex items-center justify-center bg-bug-navy text-[min(2.15cqw,3.8cqh)]">
-    <div className="w-4/5 motion-safe:animate-bug-in"><MatchSummary state={state} broadcast /></div>
+  if (cue.type === 'MATCH SUMMARY') return <div className="absolute inset-0 motion-safe:animate-bug-in">
+    <MatchSummary state={state} broadcast homeTeam={homeTeam} awayTeam={awayTeam}/>
   </div>
 
   if (fullFrame(cue)) {
