@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, useTransition } from 'react'
+import { PlayerSelect } from './player-select'
 import { MatchDialog, type MatchAction } from './match-dialog'
 import useSWR from 'swr'
 import { AlertTriangle, ArrowLeftRight, Circle, Cloud, CloudOff, Database, Download, Eye, EyeOff, History, MonitorUp, Radio, Redo2, RotateCcw, Trophy, Undo2, Users, Video, X } from 'lucide-react'
@@ -196,15 +197,9 @@ function InningsDialog({state,teams,onClose,onConfirm}:{state:MatchState;teams:T
   const [striker,setStriker]=useState(batNames[0]??'')
   const [nonStriker,setNonStriker]=useState(batNames[1]??'')
   const [bowler,setBowler]=useState(bowling?.players.find(p=>p.role==='bowler'||p.role==='all-rounder')?.name??bowlNames[0]??'')
-  const valid=striker.trim()&&nonStriker.trim()&&bowler.trim()&&striker!==nonStriker
-  const field=(label:string,value:string,set:(v:string)=>void,opts:string[])=>
-    <label className="block text-[10px] font-bold tracking-widest text-[#8995a5]">{label}
-      {opts.length?
-        <select value={value} onChange={e=>set(e.target.value)} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-2 text-sm text-white"><option value="">—</option>{opts.map(n=><option key={n} value={n}>{n}</option>)}</select>
-        :<input value={value} onChange={e=>set(e.target.value)} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/>}
-    </label>
+  const valid=striker.trim()&&nonStriker.trim()&&bowler.trim()&&new Set([striker,nonStriker,bowler].map(n=>n.trim().toLowerCase())).size===3
   return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Start second innings">
-    <div className="w-full max-w-md border border-[#29313c] bg-[#111923]">
+    <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto border border-[#29313c] bg-[#111923]">
       <div className="flex items-center justify-between border-b border-[#29313c] bg-[#1a2230] px-4 py-3">
         <b className="tracking-[.14em] text-[#e9a928]">INNINGS BREAK</b>
         <button onClick={onClose} aria-label="Close" className="text-[#8995a5]"><X size={18}/></button>
@@ -215,9 +210,9 @@ function InningsDialog({state,teams,onClose,onConfirm}:{state:MatchState;teams:T
           <b className="text-[#e9a928]">{state.bowling} need {state.runs+1} to win</b> from {state.maxOvers} overs.
         </p>
         <div className="mt-4 grid gap-3">
-          {field('OPENING STRIKER',striker,setStriker,batNames)}
-          {field('OPENING NON-STRIKER',nonStriker,setNonStriker,batNames)}
-          {field('OPENING BOWLER',bowler,setBowler,bowlNames)}
+          <PlayerSelect label="OPENING STRIKER" team={state.bowling} value={striker} onChange={setStriker} exclude={[nonStriker,bowler]}/>
+          <PlayerSelect label="OPENING NON-STRIKER" team={state.bowling} value={nonStriker} onChange={setNonStriker} exclude={[striker,bowler]}/>
+          <PlayerSelect label="OPENING BOWLER" team={state.batting} value={bowler} onChange={setBowler} exclude={[striker,nonStriker]}/>
         </div>
         {striker&&striker===nonStriker?<p className="mt-2 text-[11px] text-[#ff7382]">Openers must be two different players.</p>:null}
         {batNames.length===0?<p className="mt-2 text-[11px] text-[#e9a928]">No saved squad for {state.bowling} — names can be typed in manually.</p>:null}
@@ -295,15 +290,17 @@ function WicketDialog({state,onClose,onConfirm}:{state:MatchState;onClose:()=>vo
         <div className="mb-4 grid grid-cols-2 gap-2">
           {DISMISSALS.map(d=>{const dis=state.freeHit&&!allowedOnFreeHit(d.kind);return <button key={d.kind} disabled={dis} onClick={()=>setDismissal(d.kind)} className={`min-h-10 border px-2 text-xs font-bold ${dismissal===d.kind?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'} ${dis?'cursor-not-allowed opacity-30':''}`}>{d.label}</button>})}
         </div>
-        {meta.runOut ? <><SectionLabel>BATTER OUT</SectionLabel><div className="mb-4 grid grid-cols-2 gap-2">{(['striker','nonStriker'] as const).map(b=><button key={b} onClick={()=>setBatterOut(b)} className={`h-10 border text-xs font-bold ${batterOut===b?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'}`}>{b==='striker'?state.striker:state.nonStriker}</button>)}</div>
+        {meta.runOut ? <><label className="mb-4 grid gap-1 text-xs font-bold text-[#aeb8c5]">BATTER OUT<select className="h-11 w-full border border-[#394556] bg-[#182231] px-2 text-base text-[#e9edf2]" value={batterOut} onChange={e=>setBatterOut(e.target.value==='striker'?'striker':'nonStriker')}><option value="striker">{state.striker} · Striker</option><option value="nonStriker">{state.nonStriker} · Non-striker</option></select></label>
         <div className="mb-4 grid grid-cols-2 gap-3"><label className="text-[10px] font-bold text-[#8995a5]">RUNS COMPLETED<input type="number" min={0} value={runsCompleted} onChange={e=>setRunsCompleted(Math.max(0,Number(e.target.value)))} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label><label className="flex items-end gap-2 pb-2 text-xs"><input type="checkbox" checked={crossed} onChange={e=>setCrossed(e.target.checked)}/> Batters crossed</label></div></> : null}
-        {meta.fielder ? <label className="mb-4 block text-[10px] font-bold text-[#8995a5]">FIELDER{meta.kind==='stumped'?' / KEEPER':''}<input value={fielder} onChange={e=>setFielder(e.target.value)} placeholder="Fielder name" className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label> : null}
-        <label className="mb-1 block text-[10px] font-bold text-[#8995a5]">NEW BATTER<input value={newBatter} onChange={e=>setNewBatter(e.target.value)} placeholder="Incoming batter name" className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label>
+        <div className="grid gap-3">
+          {meta.fielder&&<PlayerSelect optional label={meta.kind==='stumped'?'FIELDER / KEEPER':'FIELDER'} team={state.bowling} value={fielder} onChange={setFielder} exclude={[state.striker,state.nonStriker,newBatter]}/>}
+          <PlayerSelect label="NEW BATTER" team={state.batting} value={newBatter} onChange={setNewBatter} exclude={[state.striker,state.nonStriker,state.bowler,meta.fielder?fielder:'',...state.deliveries.map(d=>d.batterOut??'')]}/>
+        </div>
         <p className="mt-3 text-[11px] text-[#8995a5]">Out: <b className="text-[#e9edf2]">{outName}</b>{meta.bowler?<> · Wicket credited to <b className="text-[#e9edf2]">{state.bowler}</b></>:<> · No bowler credit</>}</p>
       </div>
       <div className="grid grid-cols-2 gap-2 border-t border-[#29313c] p-4">
         <button onClick={onClose} className="h-11 border border-[#394556] font-bold">CANCEL</button>
-        <button disabled={blocked||!newBatter.trim()} onClick={()=>onConfirm({dismissal,batterOut,runsCompleted,crossed,fielder:fielder.trim()||undefined,newBatter:newBatter.trim()})} className={`h-11 font-bold ${blocked||!newBatter.trim()?'cursor-not-allowed bg-[#3a2530] text-[#7d5560]':'bg-[#d94f4f] text-white'}`}>CONFIRM WICKET</button>
+        <button disabled={blocked||!newBatter.trim()} onClick={()=>onConfirm({dismissal,batterOut:meta.runOut?batterOut:'striker',runsCompleted:meta.runOut?runsCompleted:0,crossed:meta.runOut&&crossed,fielder:meta.fielder?fielder.trim()||undefined:undefined,newBatter:newBatter.trim()})} className={`h-11 font-bold ${blocked||!newBatter.trim()?'cursor-not-allowed bg-[#3a2530] text-[#7d5560]':'bg-[#d94f4f] text-white'}`}>CONFIRM WICKET</button>
       </div>
     </div>
   </div>
@@ -345,16 +342,12 @@ function ProgramVisual({state,cue,playerIndex,matchPerformances,playerStatMode,a
   }
 function Monitor({title,color,children}:{title:string;color:string;cue:GraphicCue;children:React.ReactNode}){return <section className="border border-[#29313c] bg-[#111923]"><div className="flex h-8 items-center justify-between border-b border-[#29313c] px-3 text-[10px] font-bold tracking-[.18em]"><span className="flex items-center gap-2"><Circle size={8} fill={color} color={color}/>{title}</span><span className="flex items-center gap-2 text-[#8995a5]">16:9 <Video size={13}/></span></div><div className="aspect-video [container-type:inline-size]">{children}</div></section>}
 function ScoreControls({ball,state,commit,teams,spellBalls}:{ball:(k:BallKind,r:number)=>void;state:MatchState;commit:(s:MatchState)=>void;teams:Team[];spellBalls:number}){
-  const bowlingSquad=teams.find(t=>t.shortName===state.bowling)?.players.filter(p=>p.name!==state.bowler)??[]
-  const overDone=spellBalls>=MAX_LEGAL_BALLS_PER_OVER
+  const overDone=spellBalls>=MAX_LEGAL_BALLS_PER_OVER&&!inningsStatus(state).complete
   return <div className="p-4">
   {overDone?<div className="mb-3 border-l-4 border-[#e9a928] bg-[#241d0e] p-3">
     <p className="text-[11px] font-bold text-[#f1ba4b]">OVER COMPLETE — {state.bowler} has bowled {spellBalls}/{MAX_LEGAL_BALLS_PER_OVER}</p>
     <div className="mt-2 flex gap-2">
-      <select defaultValue="" onChange={e=>{if(e.target.value)commit({...state,bowler:e.target.value,bowlerRuns:0,bowlerWickets:0,bowlerBalls:0})}} className="h-9 flex-1 border border-[#394556] bg-[#182231] px-2 text-xs text-white">
-        <option value="">Select next bowler…</option>
-        {bowlingSquad.map(p=><option key={p.id} value={p.name}>{p.name}{p.role==='bowler'||p.role==='all-rounder'?' ·':''}</option>)}
-      </select>
+      <PlayerSelect label="NEXT BOWLER" team={state.bowling} value="" exclude={[state.bowler,state.striker,state.nonStriker]} onChange={bowler=>commit({...state,bowler,bowlerRuns:0,bowlerWickets:0,bowlerBalls:0})}/>
     </div>
   </div>:null}
   <SectionTitle>RUNS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[0,1,2,3,4,5,6].map(n=><button key={n} onClick={()=>ball('run',n)} className={`h-14 border font-bold ${n===4||n===6?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'}`}>{n===0?'DOT':n}</button>)}<button onClick={()=>ball('wicket',0)} className="h-14 border border-[#d94f4f] bg-[#381d24] font-bold text-[#ff7382]">WKT</button></div><SectionTitle>EXTRAS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[['WD','wide'],['NB','no-ball'],['B','bye'],['LB','leg-bye']].map(([l,k])=><button key={l} onClick={()=>ball(k as BallKind, k==='wide'||k==='no-ball'?0:1)} className="h-11 border border-[#394556] bg-[#182231] font-bold">{l}</button>)}</div><div className="grid grid-cols-2 gap-2"><button onClick={()=>commit({...state,freeHit:!state.freeHit})} className={`h-11 border font-bold ${state.freeHit?'border-[#e9a928] bg-[#e9a928] text-[#111923]':'border-[#394556]'}`}>FREE HIT</button><button className="h-11 border border-[#394556] font-bold">EDIT LAST BALL</button></div><div className="mt-4 border border-[#29313c] p-3"><label className="flex items-center justify-between text-xs"><span>AUTO TAKE EVENTS</span><input type="checkbox" checked={state.autoTake} onChange={e=>commit({...state,autoTake:e.target.checked})}/></label></div></div>}
@@ -406,13 +399,9 @@ function MatchControls({state,commit,innings,status,onStartInnings,onEndMatch}:{
     <a href="/teams" className="mb-2 flex items-center justify-center gap-2 border border-[#394556] py-2 text-xs font-bold"><Users size={13}/> MANAGE TEAMS</a>
     <SectionTitle>MATCH CONFIGURATION</SectionTitle>
     {([['Batting team','batting'],['Bowling team','bowling'],['Striker','striker'],['Non-striker','nonStriker'],['Bowler','bowler']] as const).map(([l,k])=>{
-      const battingTeam=teams.find(t=>t.shortName===state.batting)
-      const bowlingTeam=teams.find(t=>t.shortName===state.bowling)
-      const opts=(k==='striker'||k==='nonStriker')?battingTeam?.players:(k==='bowler')?bowlingTeam?.players:undefined
+      if(k==='striker'||k==='nonStriker'||k==='bowler')return <div key={k} className="mt-3"><PlayerSelect label={l.toUpperCase()} value={state[k]} team={k==='bowler'?state.bowling:state.batting} exclude={(['striker','nonStriker','bowler'] as const).filter(role=>role!==k).map(role=>state[role])} onChange={name=>commit({...state,[k]:name})}/></div>
       return <label key={k} className="mt-3 block text-[10px] font-bold text-[#8995a5]">{l.toUpperCase()}
-        {opts&&opts.length?
-          <select value={String(state[k]??'')} onChange={e=>commit({...state,[k]:e.target.value})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-2 text-sm text-white"><option value="">—</option>{opts.map(p=><option key={p.id} value={p.name}>{p.name}</option>)}</select>
-          :<input value={String(state[k]??'')} onChange={e=>commit({...state,[k]:e.target.value})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/>}
+        <input value={state[k]} onChange={e=>commit({...state,[k]:e.target.value})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/>
       </label>
     })}
     <label className="mt-3 block text-[10px] font-bold text-[#8995a5]">MAX OVERS<input type="number" value={state.maxOvers} onChange={e=>commit({...state,maxOvers:Number(e.target.value)})} className="mt-1 h-10 w-full border border-[#394556] bg-[#182231] px-3 text-sm text-white"/></label>

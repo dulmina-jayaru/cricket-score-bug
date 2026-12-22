@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { PlayerSelect } from './player-select'
 import { overs, type MatchState, type Team } from '@/lib/cricket'
 import { setupError, type MatchSetup } from '@/lib/match-setup'
 
@@ -47,7 +48,7 @@ export function MatchDialog({action, state, teams, pending, onClose, onConfirm, 
       <fieldset disabled={busy} className="grid min-w-0 grid-cols-2 gap-3 text-xs font-bold text-[#aeb8c5]">
         <datalist id="squads">{teams.map(t=><option key={t.id} value={t.shortName}>{t.name}</option>)}</datalist>
         {(['batting','bowling'] as const).map(side=><label key={side} className="min-w-0">{side==='batting'?'BATTING FIRST':'BOWLING FIRST'}<input list="squads" required maxLength={16} className={field} value={setup[side]} onChange={e=>changeTeam(side,e.target.value)}/></label>)}
-        {(['striker','nonStriker','bowler'] as const).map((key,i)=><label key={key} className="min-w-0 max-sm:col-span-2">{['STRIKER','NON-STRIKER','OPENING BOWLER'][i]}<input required maxLength={80} list={key} className={field} value={setup[key]} onChange={e=>setSetup({...setup,[key]:e.target.value})}/><datalist id={key}>{teams.find(t=>t.shortName.toUpperCase()===setup[key==='bowler'?'bowling':'batting'].toUpperCase())?.players.map(p=><option key={p.id} value={p.name}/>)}</datalist></label>)}
+        {(['striker','nonStriker','bowler'] as const).map((key,i)=><div key={key+setup[key==='bowler'?'bowling':'batting']} className="min-w-0 max-sm:col-span-2"><PlayerSelect label={['STRIKER','NON-STRIKER','OPENING BOWLER'][i]} team={setup[key==='bowler'?'bowling':'batting']} value={setup[key]} exclude={(['striker','nonStriker','bowler'] as const).filter(k=>k!==key).map(k=>setup[k])} onChange={name=>setSetup({...setup,[key]:name})}/></div>)}
         <label className="max-sm:col-span-2">OVERS PER SIDE<input type="number" required min={1} max={100} className={field} value={setup.maxOvers||''} onChange={e=>setSetup({...setup,maxOvers:Number(e.target.value)})}/></label>
       </fieldset>
       {error&&<p role="alert" className="text-sm text-[#ff7382]">{error}</p>}

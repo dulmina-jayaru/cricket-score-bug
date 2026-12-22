@@ -127,6 +127,8 @@ function TeamEditor({ team, saving, onClose, onSave }: { team: Team; saving: boo
   function toggleUnique(id: string, key: 'captain' | 'keeper') {
     setDraft((d) => ({ ...d, players: d.players.map((p) => ({ ...p, [key]: p.id === id ? !p[key] : false })) }))
   }
+  const {data: directory=[]}=useSWR<Player[]>('/api/players',fetcher)
+  const available=directory.filter(player=>!draft.players.some(p=>p.id===player.id||p.name.trim().toLowerCase()===player.name.trim().toLowerCase()))
   function addPlayer() {
     setDraft((d) => ({ ...d, players: [...d.players, newPlayer()] }))
   }
@@ -189,6 +191,10 @@ function TeamEditor({ team, saving, onClose, onSave }: { team: Team; saving: boo
             <button onClick={addPlayer} className="flex items-center gap-1.5 border border-[#394556] px-2 py-1.5 text-xs font-bold"><UserPlus size={13} /> ADD PLAYER</button>
           </div>
 
+          <select aria-label="Add saved player to squad" className="mt-3 h-11 w-full border border-[#394556] bg-[#182231] px-2 text-sm" value="" disabled={!available.length} onChange={e=>{
+            const player=available.find(p=>p.id===e.target.value)
+            if(player)setDraft(d=>({...d,players:[...d.players,{...player,captain:false,keeper:false}]}))
+          }}><option value="" disabled>{available.length?'Add player from database…':'No other saved players'}</option>{available.map(p=><option value={p.id} key={p.id}>{p.name} · {p.country||p.role}</option>)}</select>
           <ul className="mt-2 flex flex-col gap-2">
             {draft.players.map((p, i) => (
               <li
@@ -201,7 +207,11 @@ function TeamEditor({ team, saving, onClose, onSave }: { team: Team; saving: boo
               >
                 <span className="cursor-grab text-[#4d5d71]" aria-hidden="true"><GripVertical size={16} /></span>
                 <span className="w-5 text-center text-xs text-[#8995a5]">{i + 1}</span>
-                <input value={p.name} onChange={(e) => updatePlayer(p.id, { name: e.target.value })} placeholder={`Player ${i + 1}`} className="h-9 min-w-40 flex-1 border border-[#394556] bg-[#0f1721] px-2 text-sm text-white" />
+                <select aria-label={`Select saved player for position ${i+1}`} className="h-9 min-w-0 max-w-full flex-1 border border-[#394556] bg-[#0f1721] px-2 text-sm" value="" disabled={!available.length} onChange={event=>{
+                  const replacement=available.find(candidate=>candidate.id===event.target.value)
+                  if(replacement)setDraft(d=>({...d,players:d.players.map(slot=>slot.id===p.id?{...replacement,captain:slot.captain,keeper:slot.keeper}:slot)}))
+                }}><option value="" disabled>{available.length?'Choose saved player…':'No saved alternatives'}</option>{available.map(candidate=><option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}</select>
+                <input aria-label={`Player ${i+1} name`} value={p.name} onChange={(e) => updatePlayer(p.id, { name: e.target.value })} placeholder={`Player ${i + 1}`} className="h-9 min-w-40 flex-1 border border-[#394556] bg-[#0f1721] px-2 text-sm text-white" />
                 <select value={p.role} onChange={(e) => updatePlayer(p.id, { role: e.target.value as PlayerRole })} className="h-9 border border-[#394556] bg-[#0f1721] px-2 text-xs text-white">
                   {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
