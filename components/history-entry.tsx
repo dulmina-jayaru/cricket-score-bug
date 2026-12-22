@@ -1,3 +1,4 @@
+import { MatchSummary } from './match-summary'
 import { ChevronDown } from 'lucide-react'
 import { currentInnings, overs, resultText, scorecard, type MatchState } from '@/lib/cricket'
 
@@ -41,6 +42,7 @@ export function HistoryEntry({state, updated, current}: {state:MatchState; updat
       </div>
       <span className="flex items-center gap-2 text-sm font-bold text-[#e9a928]"><span className="max-sm:sr-only">Scorecard</span><ChevronDown size={18} className="group-open:rotate-180"/></span>
     </summary>
+    {state.matchOver && <div className="p-4 pt-0"><MatchSummary state={state}/></div>}
     {first&&<InningsCard number={1} state={{...state,...first,deliveries:first.deliveries??[],striker:'',nonStriker:'',bowler:''}}/>}
     <InningsCard state={state} number={currentInnings(state)}/>
   </details>

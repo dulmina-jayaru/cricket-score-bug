@@ -6,6 +6,7 @@ import { MatchDialog, type MatchAction } from './match-dialog'
 import useSWR from 'swr'
 import { AlertTriangle, ArrowLeftRight, Circle, Cloud, CloudOff, Database, Download, Eye, EyeOff, History, MonitorUp, Radio, Redo2, RotateCcw, Trophy, Undo2, Users, Video, X } from 'lucide-react'
 import { DISMISSALS, MAX_LEGAL_BALLS_PER_OVER, allowedOnFreeHit, analytics, currentInnings, currentSpellLegalBalls, demoMatch, endMatch, inningsStatus, overs, redoBall, resultText, scoreDelivery, scoreWicket, scorecard, startNextInnings, undoBall, wouldExceedOver, type BallKind, type DismissalKind, type GraphicCue, type MatchState, type NextInningsSetup, type Team, type WicketInfo } from '@/lib/cricket'
+import { MatchSummary } from './match-summary'
 import { GraphicOverlay, type PlayerIndex } from './program-graphics'
 import { ScoreBug } from './score-bug'
 
@@ -144,7 +145,7 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
       <aside className={`min-w-0 bg-[#0e151f] md:col-start-2 md:row-start-1 md:row-span-2 md:sticky md:top-0 md:max-h-dvh md:self-start md:overflow-y-auto ${state.matchOver?'max-md:row-start-1':''}`}>
         <nav className="grid grid-cols-3 border-b border-[#29313c]">{(['score','graphics','match'] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={`h-12 text-xs font-bold uppercase tracking-wider ${tab===t?'border-b-2 border-[#e9a928] bg-[#182231] text-white':'text-[#8995a5]'}`}>{t}</button>)}</nav>
         {(tab==='match'||(tab==='score'&&state.matchOver))&&<div className="grid gap-3 border-b border-[#29313c] p-4">
-          {state.matchOver&&<div><h2 className="text-sm font-bold tracking-widest text-[#e9a928]">MATCH ENDED</h2><p className="mt-1 text-lg font-bold">{resultText(state)??`${state.batting} ${state.runs}/${state.wickets} (${overs(state.legalBalls)} overs)`}</p><p className="text-sm text-[#aeb8c5]">Scoring is closed. The scorecard is available below.</p></div>}
+          {state.matchOver&&<><MatchSummary state={state}/><button className="h-11 border border-bug-gold text-sm font-bold text-bug-gold" onClick={()=>cue('MATCH SUMMARY',state.result)}>{state.autoTake?'SHOW':'PREVIEW'} MATCH SUMMARY</button></>}
           <button onClick={()=>setAction('new')} className="h-11 bg-[#e9a928] font-bold text-[#111923]">NEW MATCH</button>
         </div>}
         {tab==='score' && !state.matchOver ? <ScoreControls ball={ball} state={state} commit={commit} teams={teams} spellBalls={spellBalls}/> : null}

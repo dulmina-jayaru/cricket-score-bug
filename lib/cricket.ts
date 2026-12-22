@@ -150,7 +150,7 @@ export function startNextInnings(s: MatchState, setup: NextInningsSetup): MatchS
 
 export function endMatch(s: MatchState): MatchState {
   const result = resultText(s) ?? `${s.batting} ${s.runs}-${s.wickets} (${overs(s.legalBalls)})`
-  const cue: GraphicCue = { type: 'RESULT', title: 'RESULT', detail: result }
+  const cue: GraphicCue = { type: 'MATCH SUMMARY', title: 'MATCH SUMMARY', detail: result }
   return { ...s, matchOver: true, result, preview: cue, program: s.autoTake ? cue : s.program }
 }
 
