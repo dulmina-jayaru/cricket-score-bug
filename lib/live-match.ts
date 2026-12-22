@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm'
+import { desc, eq, ilike } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { pgTable, text, jsonb, timestamp } from 'drizzle-orm/pg-core'
 import { pool } from './db'
@@ -14,6 +14,16 @@ const matches = pgTable('broadcast_matches', {
 export async function liveMatch(reader: Pick<typeof db, 'select'> = db) {
   const [row] = await reader.select({ state: matches.state }).from(matches).orderBy(desc(matches.updated), desc(matches.id)).limit(1)
   return row?.state ?? demoMatch
+}
+
+export async function matchHistory(query: string, page: number) {
+  const size = 10
+  const [latest] = await db.select({ id: matches.id }).from(matches).orderBy(desc(matches.updated), desc(matches.id)).limit(1)
+  const term = query.replace(/[\\%_]/g, '\\$&')
+  const rows = await db.select().from(matches)
+    .where(term ? ilike(matches.name, `%${term}%`) : undefined)
+    .orderBy(desc(matches.updated), desc(matches.id)).offset((page - 1) * size).limit(size + 1)
+  return { rows: rows.slice(0, size), hasMore: rows.length > size, current: latest?.id }
 }
 
 export async function saveLiveMatch(id: string, change: { setup: MatchSetup } | { state: MatchState }) {
