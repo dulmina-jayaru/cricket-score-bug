@@ -1,28 +1,71 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import {useState} from 'react'
 import useSWR from 'swr'
-import { ArrowLeft, Database, Plus, Save, Search, Trash2 } from 'lucide-react'
-import { BATTING_STYLES, BOWLING_STYLES, ROLES, emptyStats, newPlayer, type Player } from '@/lib/cricket'
-import type { MatchPerformance } from '@/app/api/performances/route'
+import {ArrowLeft, Pencil, Plus, Search} from 'lucide-react'
+import {newPlayer,ROLES,type Player} from '@/lib/cricket'
+import type {MatchPerformance} from '@/app/api/performances/route'
+import {PlayerEditor,Portrait,statNames} from './player-editor'
 
-const fetcher = (url: string) => fetch(url, { cache: 'no-store' }).then((response) => response.json())
-export function PlayerDatabase() {
-  const { data: players = [], mutate } = useSWR<Player[]>('/api/players', fetcher)
-  const { data: performances = [] } = useSWR<MatchPerformance[]>('/api/performances', fetcher)
-  const [query, setQuery] = useState('')
-  const [draft, setDraft] = useState<Player>(newPlayer)
-  const history = performances.filter((item) => item.playerId === draft.id)
-  const filtered = useMemo(() => players.filter((player) => `${player.name} ${player.country ?? ''}`.toLowerCase().includes(query.toLowerCase())), [players, query])
-  const stat = <K extends keyof NonNullable<Player['stats']>>(key: K, value: string) => setDraft((player) => ({ ...player, stats: { ...emptyStats(), ...player.stats, [key]: key === 'bestBowling' ? value : Number(value) } }))
-  async function save() { await fetch('/api/players', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) }); mutate() }
-  async function remove() { await fetch(`/api/players?id=${encodeURIComponent(draft.id)}`, { method: 'DELETE' }); setDraft(newPlayer()); mutate() }
-  return <main className="min-h-screen bg-[#0b1018] text-[#e9edf2]">
-    <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-[#29313c] bg-[#111923] px-5 py-3"><div className="flex items-center gap-3"><a href="/" aria-label="Back to control" className="border border-[#394556] p-2"><ArrowLeft size={17}/></a><div className="flex h-9 w-9 items-center justify-center bg-[#65c18c] text-[#111923]"><Database size={18}/></div><div><h1 className="font-condensed text-lg font-black tracking-[.14em]">GLOBAL PLAYER DATABASE</h1><p className="text-[10px] tracking-widest text-[#8995a5]">CAREER RECORDS · MATCH HISTORY · GRAPHICS SOURCE</p></div></div><button onClick={() => setDraft(newPlayer())} className="flex items-center gap-2 bg-[#263142] px-4 py-2 text-xs font-bold"><Plus size={15}/> NEW PLAYER</button></header>
-    <div className="grid min-h-[calc(100vh-64px)] lg:grid-cols-[310px_minmax(0,1fr)]"><aside className="min-w-0 border-r border-[#29313c] bg-[#0e151f] p-4"><select aria-label="Select saved player" value={players.some(p=>p.id===draft.id)?draft.id:''} onChange={e=>{const player=players.find(p=>p.id===e.target.value);if(player)setDraft(player)}} className="mb-3 h-11 w-full border border-[#394556] bg-[#182231] px-2 text-sm"><option value="" disabled>Select saved player…</option>{players.map(p=><option key={p.id} value={p.id}>{p.name} · {p.country||p.role}</option>)}</select><label className="flex items-center gap-2 border border-[#394556] bg-[#111923] px-3"><Search size={14} className="text-[#8995a5]"/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search players" className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"/></label><div className="mt-3 flex max-h-[calc(100vh-140px)] flex-col gap-2 overflow-y-auto">{filtered.map((player) => <button key={player.id} onClick={() => setDraft(player)} className={`border p-3 text-left ${draft.id === player.id ? 'border-[#65c18c] bg-[#13241c]' : 'border-[#29313c] bg-[#111923]'}`}><b>{player.name}</b><p className="mt-1 text-[10px] text-[#8995a5]">{player.country || 'International'} · {player.role}</p></button>)}</div></aside>
-    <section className="min-w-0 p-5"><div className="grid gap-4 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)]"><div className="border border-[#29313c] bg-[#111923] p-4"><p className="mb-4 text-[10px] font-bold tracking-[.2em] text-[#65c18c]">PLAYER IDENTITY</p><div className="grid gap-3"><Field label="FULL NAME"><input className="control-input" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })}/></Field><div className="grid grid-cols-2 gap-3"><Field label="COUNTRY"><input className="control-input" value={draft.country ?? ''} onChange={(event) => setDraft({ ...draft, country: event.target.value })}/></Field><Field label="JERSEY"><input className="control-input" type="number" value={draft.jersey ?? ''} onChange={(event) => setDraft({ ...draft, jersey: Number(event.target.value) || undefined })}/></Field></div><Field label="ROLE"><select className="control-input" value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value as Player['role'] })}>{ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></Field><Field label="BATTING STYLE"><select className="control-input" value={draft.battingStyle} onChange={(event) => setDraft({ ...draft, battingStyle: event.target.value as Player['battingStyle'] })}>{BATTING_STYLES.map((style) => <option key={style}>{style}</option>)}</select></Field><Field label="BOWLING STYLE"><select className="control-input" value={draft.bowlingStyle} onChange={(event) => setDraft({ ...draft, bowlingStyle: event.target.value as Player['bowlingStyle'] })}>{BOWLING_STYLES.map((style) => <option key={style}>{style}</option>)}</select></Field></div><p className="mb-3 mt-6 text-[10px] font-bold tracking-[.2em] text-[#e9a928]">CAREER STATISTICS</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{(['matches','batRuns','batAvg','batSR','highScore','hundreds','fifties','wickets','bowlAvg','economy','bestBowling','fiveWickets'] as const).map((key) => <Field key={key} label={key.replace(/[A-Z]/g, (letter) => ` ${letter}`).toUpperCase()}><input className="control-input" value={draft.stats?.[key] ?? ''} onChange={(event) => stat(key, event.target.value)}/></Field>)}</div><div className="mt-5 flex gap-2"><button disabled={!draft.name.trim()} onClick={save} className="flex flex-1 items-center justify-center gap-2 bg-[#65c18c] px-4 py-3 text-xs font-black text-[#111923] disabled:opacity-40"><Save size={15}/> SAVE PLAYER</button>{players.some((player) => player.id === draft.id) ? <button onClick={remove} aria-label="Delete player" className="border border-[#c64545] px-4 text-[#ff7382]"><Trash2 size={16}/></button> : null}</div></div>
-    <div className="min-w-0 border border-[#29313c] bg-[#111923]"><div className="border-b border-[#29313c] px-4 py-3"><b className="font-condensed tracking-[.12em]">MATCH-BY-MATCH PERFORMANCE</b><p className="text-[9px] text-[#8995a5]">Stored separately from career aggregates</p></div><div className="p-4">{history.length ? <div className="flex flex-col gap-2">{history.map((item) => <article key={item.id} className="border border-[#29313c] bg-[#182231] p-3"><div className="flex justify-between gap-3"><b className="text-xs">{item.matchId}</b><time className="text-[9px] text-[#8995a5]">{new Date(item.playedAt).toLocaleDateString()}</time></div><div className="mt-2 grid grid-cols-4 gap-2 text-center"><Mini label="RUNS" value={item.performance.batRuns ?? '—'}/><Mini label="BALLS" value={item.performance.batBalls ?? '—'}/><Mini label="WICKETS" value={item.performance.bowlWickets ?? '—'}/><Mini label="CONCEDED" value={item.performance.bowlRuns ?? '—'}/></div></article>)}</div> : <p className="border border-dashed border-[#394556] p-8 text-center text-xs text-[#8995a5]">No match performances stored for this player yet.</p>}</div></div></div></section></div>
+async function fetcher(url:string){
+  const response=await fetch(url,{cache:'no-store'})
+  if(!response.ok)throw Error('Unable to load records')
+  return response.json()
+}
+const roleLabel=(p:Player)=>ROLES.find(r=>r.value===p.role)?.label
+const control='h-10 min-w-0 w-full rounded border border-[#394556] bg-[#182231] px-2 text-sm'
+
+export function PlayerDatabase(){
+  const {data:players=[],error,isLoading,mutate}=useSWR<Player[]>('/api/players',fetcher)
+  const [query,search]=useState('')
+  const [country,setCountry]=useState('')
+  const [role,setRole]=useState('')
+  const [id,select]=useState('')
+  const [edit,setEdit]=useState<Player>()
+  const filtered=players.filter(p=>(!country||p.country===country)&&(!role||p.role===role)&&`${p.name} ${p.country??''} ${p.jersey??''}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const current=filtered.find(p=>p.id===id)??filtered[0]
+  function reset(){search('');setRole('');setCountry('')}
+  return <main className="min-h-dvh bg-[#0b1018] text-[#e9edf2]">
+    <header className="flex items-center justify-between border-b border-[#29313c] bg-[#111923] px-3 py-3 sm:px-6">
+      <div className="flex items-center gap-3"><a href="/" aria-label="Back to control" className="rounded border border-[#394556] p-2"><ArrowLeft size={18}/></a><h1 className="font-condensed text-xl font-bold uppercase tracking-wide sm:text-2xl">Player database</h1></div>
+      <button onClick={()=>setEdit(newPlayer())} className="flex items-center rounded bg-[#65c18c] px-3 py-2 text-sm font-bold text-[#0b1018]"><Plus size={17}/> New player</button>
+    </header>
+    <div className="mx-auto grid max-w-7xl md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[21rem_minmax(0,1fr)]">
+      <aside className="min-w-0 border-[#29313c] bg-[#111923] md:h-[calc(100dvh-65px)] md:border-r md:overflow-y-auto">
+        <div className="sticky top-0 z-10 grid grid-cols-2 gap-2 bg-[#111923] p-3">
+          <label className="col-span-2 flex items-center rounded border border-[#394556] bg-[#0b1018] px-3 focus-within:border-[#65c18c]"><Search size={16}/><input aria-label="Search players" type="search" className="h-10 min-w-0 flex-1 px-2 text-sm outline-none" placeholder="Search name or jersey" value={query} onChange={e=>search(e.target.value)}/></label>
+          <select className={control} aria-label="Country" value={country} onChange={e=>setCountry(e.target.value)}><option value="">All countries</option>{[...new Set(players.map(p=>p.country))].sort().map(c=>c&&<option key={c}>{c}</option>)}</select>
+          <select className={control} aria-label="Role" value={role} onChange={e=>setRole(e.target.value)}><option value="">All roles</option>{ROLES.map(r=><option key={r.value} value={r.value}>{r.label}</option>)}</select>
+          <select aria-label="Select saved player" className={`${control} col-span-2`} value={current?.id??''} onChange={e=>select(e.target.value)}><option value="" disabled>Choose player</option>{filtered.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        </div>
+        <div className="hidden md:block"><p className="px-4 pb-2 text-xs font-semibold uppercase tracking-widest text-[#aeb8c5]">Players · {filtered.length}</p>{filtered.map(p=><button key={p.id} aria-pressed={current===p} onClick={()=>select(p.id)} className="flex w-full items-center gap-3 border-t border-[#29313c] px-4 py-3 text-left hover:bg-[#182231] aria-pressed:bg-[#65c18c]/15 aria-pressed:text-[#65c18c]"><Portrait player={p} small/><span className="min-w-0"><b className="block truncate">{p.name}</b><span className="text-sm text-[#aeb8c5]">{p.country} · {roleLabel(p)}</span></span></button>)}</div>
+      </aside>
+      <section className="min-w-0 p-3 md:p-5 lg:p-8">
+        {error?<button onClick={()=>mutate()}>Could not load players. Retry</button>:isLoading?'Loading players…':current?<Profile player={current} edit={()=>setEdit(current)}/>:<div role="status">{players.length?<><p>No matching players.</p><button onClick={reset} className="text-[#65c18c]">Clear filters</button></>:'Add your first player to get started.'}</div>}
+      </section>
+    </div>
+    {edit&&<PlayerEditor player={edit} existing={players.some(p=>p.id===edit.id)} close={()=>setEdit(undefined)} done={async saved=>{await mutate();reset();select(saved);setEdit(undefined)}}/>}
   </main>
 }
-function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="flex flex-col gap-1.5 text-[9px] font-bold tracking-[.14em] text-[#8995a5]">{label}{children}</label> }
-function Mini({label,value}:{label:string;value:number|string}) { return <div className="bg-[#111923] p-2"><b className="block text-sm text-[#e9a928]">{value}</b><span className="text-[8px] tracking-widest text-[#8995a5]">{label}</span></div> }
+
+function Profile({player:p,edit}:{player:Player;edit:()=>void}){
+  const {data:history=[],error,isLoading}=useSWR<MatchPerformance[]>(`/api/performances?playerId=${encodeURIComponent(p.id)}`,fetcher)
+  return <div className="grid min-w-0 gap-5">
+    <div className="flex flex-wrap items-center gap-4 rounded-md border border-[#29313c] bg-[#111923] p-4 lg:gap-6">
+      <Portrait player={p}/>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold uppercase tracking-wider text-[#65c18c]">{p.country}{p.jersey!=null?` · #${p.jersey}`:''}</p><button onClick={edit} className="flex items-center gap-1 rounded border border-[#394556] px-2 py-1 text-sm hover:bg-[#182231]"><Pencil size={14}/> Edit<span className="hidden lg:inline">profile</span></button></div>
+        <h2 className="font-condensed text-3xl font-bold uppercase leading-tight break-words lg:text-5xl">{p.name}</h2>
+        <p className="text-base font-medium text-[#e9a928]">{roleLabel(p)}</p>
+        <p className="mt-2 text-sm text-[#aeb8c5]">{[p.battingStyle,p.bowlingStyle==='None'?null:p.bowlingStyle].filter(Boolean).join(' · ')}</p>
+      </div>
+    </div>
+    <section><h3 className="mb-2 font-condensed text-xl font-bold uppercase tracking-wide">Career statistics</h3>
+      <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-[#29313c] bg-[#29313c] sm:grid-cols-4">{statNames.map(([key,label])=><div key={key} className="flex flex-col-reverse bg-[#111923] px-3 py-2 lg:p-4"><dt className="text-sm text-[#aeb8c5]">{label}</dt><dd className="font-condensed text-2xl font-semibold tabular-nums lg:text-3xl">{p.stats?.[key]??'—'}</dd></div>)}</dl>
+    </section>
+    <section><h3 className="mb-2 font-condensed text-xl font-bold uppercase tracking-wide">Match history</h3>
+      {error?'Could not load match history.':isLoading?'Loading records…':history.length?history.map(({id,matchId,performance:s,playedAt})=><article key={id} className="mb-2 rounded border border-[#29313c] bg-[#111923] p-3 text-sm"><div className="flex flex-wrap justify-between"><b className="break-all">{matchId}</b><time>{new Date(playedAt).toLocaleDateString()}</time></div><p className="text-[#aeb8c5]">{s.batRuns??0} runs off {s.batBalls??0} balls · {s.bowlWickets??0} wickets for {s.bowlRuns??0} runs</p></article>):<p className="rounded border border-[#29313c] p-4 text-sm text-[#aeb8c5]">No match records for this player yet.</p>}
+    </section>
+    {p.imageUrl?.startsWith('/players/')&&<p className="text-sm text-[#aeb8c5]">Portrait: <a className="underline" href="https://www.cricbuzz.com/">Cricbuzz</a></p>}
+  </div>
+}

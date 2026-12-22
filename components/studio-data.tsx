@@ -59,7 +59,8 @@ function Individual({state:s,cue,entry}:Props) {
   const rows:Stat[]=career ? !stats ? [] : batting ? [['Runs',stats.batRuns],['Avg',stats.batAvg],['SR',stats.batSR],['High',stats.highScore],['100s',stats.hundreds],['50s',stats.fifties]] : [['Wkts',stats.wickets],['Avg',stats.bowlAvg],['Econ',stats.economy],['Best',stats.bestBowling],['5W',stats.fiveWickets]]
     : batting ? bat ? [['Runs',bat.runs],['Balls',bat.balls],['4s',bat.fours],['6s',bat.sixes],['SR',bat.strikeRate.toFixed(2)]] : []
     : bowl ? [['Overs',bowl.overs],['M',bowl.maidens],['Runs',bowl.runs],['Wkts',bowl.wickets],['Econ',bowl.economy.toFixed(2)]] : []
-  const url=photo(s.portraits?.[name])
+  const image=entry?.player.imageUrl
+  const url=photo(s.portraits?.[name]) || (image && /^\/players\/[a-z-]+\.webp$/.test(image) ? image : photo(image))
   const style=batting?entry?.player.battingStyle:entry?.player.bowlingStyle
   const footer=career ? `${stats ? `${stats.matches} matches · ` : ''}${style && style!=='None'?style:batting?'Batting':'Bowling'}` : batting && bat?.out ? bat.out : `${s.home} v ${s.away} · Match figures`
   return <Studio title={`${batting?'Batting':'Bowling'} · ${career?'Career':'Match'}`} detail={entry?.team.name ?? `${s.home} v ${s.away}`} footer={footer}>

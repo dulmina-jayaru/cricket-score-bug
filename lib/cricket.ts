@@ -25,7 +25,7 @@ export type CareerStats = {
 }
 export type Player = {
   id: string; name: string; role: PlayerRole; captain?: boolean; keeper?: boolean
-  jersey?: number; country?: string; battingStyle?: BattingStyle; bowlingStyle?: BowlingStyle; stats?: CareerStats
+  imageUrl?: string; jersey?: number; country?: string; battingStyle?: BattingStyle; bowlingStyle?: BowlingStyle; stats?: CareerStats
 }
 export type Team = { id: string; name: string; shortName: string; color: string; logoUrl?: string; players: Player[] }
 

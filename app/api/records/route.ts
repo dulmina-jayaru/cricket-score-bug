@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { pool } from '@/lib/db'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { eq, inArray, sql } from 'drizzle-orm'
+import { profiles } from '@/lib/player-table'
 
 export const dynamic = 'force-dynamic'
 
@@ -84,7 +87,7 @@ export async function POST(request: Request) {
     if (cards.length === 0) return NextResponse.json({ error: 'No match scorecard to commit.' }, { status: 400 })
 
     const byName = new Map(cards.map((c) => [c.player_name.trim().toLowerCase(), c]))
-    const { rows: teams } = await client.query<{ id: string; players: { name: string; stats?: Stats }[] }>(
+    const { rows: teams } = await client.query<{ id: string; players: { id: string; name: string; stats?: Stats }[] }>(
       'SELECT id, players FROM broadcast_teams'
     )
 
@@ -104,7 +107,16 @@ export async function POST(request: Request) {
       )
     }
 
-    let updated = 0
+    const db = drizzle(client)
+    const matched = await db.select().from(profiles).where(inArray(sql`lower(trim(${profiles.name}))`, [...byName.keys()])).orderBy(profiles.id).for('update')
+    const updatedIds = new Set<string>()
+    for (const profile of matched) {
+      const card = byName.get(profile.name.trim().toLowerCase())
+      if (!card) continue
+      await db.update(profiles).set({ stats: merge(profile.stats, card), updatedAt: new Date() }).where(eq(profiles.id, profile.id))
+      updatedIds.add(profile.id)
+    }
+    let updated = updatedIds.size
     for (const team of teams) {
       const players = team.players ?? []
       let touched = false
@@ -112,7 +124,8 @@ export async function POST(request: Request) {
         const m = byName.get((p.name ?? '').trim().toLowerCase())
         if (!m) return p
         touched = true
-        updated++
+        if (!updatedIds.has(p.id)) updated++
+        updatedIds.add(p.id)
         return { ...p, stats: merge({ ...base, ...p.stats }, m) }
       })
       if (touched) {
