@@ -125,7 +125,7 @@ export type NextInningsSetup = { striker: string; nonStriker: string; bowler: st
 // set, and all live figures reset. The completed innings is kept as a summary
 // and its per-player rows stay under innings 1 in the match database.
 export function startNextInnings(s: MatchState, setup: NextInningsSetup): MatchState {
-  if (currentInnings(s) !== 1) return s
+  if (s.matchOver || currentInnings(s) !== 1) return s
   const summary: InningsSummary = {
     innings: 1, batting: s.batting, bowling: s.bowling,
     runs: s.runs, wickets: s.wickets, legalBalls: s.legalBalls,

@@ -1,0 +1,34 @@
+import { desc, eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { pgTable, text, jsonb, timestamp } from 'drizzle-orm/pg-core'
+import { pool } from './db'
+import { demoMatch, type MatchState } from './cricket'
+import { initializeMatch, type MatchSetup } from './match-setup'
+
+const db = drizzle(pool)
+const matches = pgTable('broadcast_matches', {
+  id: text('id').primaryKey(), name: text('name'), state: jsonb('state').$type<MatchState>(),
+  updated: timestamp('updated_at', { withTimezone: true }),
+})
+
+export async function liveMatch(reader: Pick<typeof db, 'select'> = db) {
+  const [row] = await reader.select({ state: matches.state }).from(matches).orderBy(desc(matches.updated), desc(matches.id)).limit(1)
+  return row?.state ?? demoMatch
+}
+
+export async function saveLiveMatch(id: string, change: { setup: MatchSetup } | { state: MatchState }) {
+  return db.transaction(async tx => {
+    const current = await liveMatch(tx)
+    if (current.id !== id) return null
+    const fresh = 'setup' in change
+    const state = fresh ? initializeMatch(change.setup, current) : change.state
+    if (!fresh && current.matchOver && !state.matchOver) return null
+    const values = { id: state.id, name: `${state.home} v ${state.away}`, state, updated: new Date() }
+    if (fresh || id === demoMatch.id) {
+      await tx.insert(matches).values(values).onConflictDoUpdate({target: matches.id, set: values})
+    } else {
+      await tx.update(matches).set(values).where(eq(matches.id, id))
+    }
+    return state
+  }, { isolationLevel: 'serializable' })
+}
