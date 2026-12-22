@@ -1,0 +1,126 @@
+.cup {
+  --base: #0b1018;
+  --surface: #111923;
+  --line: #334052;
+  --copy: #e9edf2;
+  --quiet: #b1bfd0;
+  background: var(--base);
+  color: var(--copy);
+  font-size: 15px;
+}
+.cup :where(section, div, header, tr, td, th, p) {
+  border-color: var(--line);
+  min-width: 0;
+}
+.cup .surface {
+  background: var(--surface);
+}
+.cup .muted {
+  color: var(--quiet);
+}
+.cup-hero {
+  background:
+    linear-gradient(90deg, var(--surface) 34%, transparent 82%),
+    url('/tournament-cup.png') right 39% / 54% auto no-repeat var(--surface);
+  min-height: 168px;
+}
+.cup h2 {
+  font-family: var(--font-barlow-condensed);
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 1rem;
+}
+.cup :where(button, select, input) {
+  border: 1px solid var(--line);
+  background: var(--base);
+  color: var(--copy);
+  padding: 0.55rem 0.8rem;
+  min-height: 42px;
+  max-width: 100%;
+}
+.cup header select {
+  max-width: min(230px, 80vw);
+}
+.cup label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--quiet);
+  min-width: 0;
+}
+.cup label :where(input, select) {
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+}
+.cup button,
+.cup .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cup .team {
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cup .primary {
+  background: var(--color-bug-gold);
+  border-color: var(--color-bug-gold);
+  color: var(--base);
+  padding: 0.6rem 1rem;
+}
+.cup button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.cup button[aria-pressed='true'],
+.cup button:not(:disabled):hover {
+  border-color: var(--color-bug-gold);
+  color: var(--color-bug-gold);
+  background: var(--base);
+}
+.cup table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.cup th,
+.cup td {
+  padding: 0.65rem 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+.cup th {
+  color: var(--quiet);
+  font-weight: 500;
+}
+.cup :is(th, td):first-child {
+  text-align: left;
+}
+.cup td:last-child {
+  font-weight: 700;
+  color: var(--color-bug-gold);
+}
+@media (max-width: 600px) {
+  .cup-hero {
+    background-size:
+      cover,
+      78% auto;
+    background-position:
+      center,
+      right 40%;
+  }
+  .cup header button {
+    padding: 0.5rem;
+  }
+  .cup th,
+  .cup td {
+    padding: 0.6rem 0.3rem;
+  }
+}

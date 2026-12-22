@@ -8,23 +8,42 @@ export async function GET() {
   return Response.json(await liveMatch(), { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } })
 }
 
-const conflict = () => Response.json({error:'The active match changed. Refresh before continuing.'}, {status:409})
+const conflict = () =>
+  Response.json({ error: 'The active match changed. Refresh before continuing.' }, { status: 409 })
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
-  if (!body?.setup || typeof body.id !== 'string') return Response.json({error:'Missing match setup.'},{status:400})
+  if (!body?.setup || typeof body.id !== 'string')
+    return Response.json({ error: 'Missing match setup.' }, { status: 400 })
   const error = setupError(body.setup)
-  if (error) return Response.json({error},{status:400})
-  const state = await saveLiveMatch(body.id, { setup: body.setup })
-  return state ? Response.json(state,{status:201}) : conflict()
+  if (error) return Response.json({ error }, { status: 400 })
+  const link = body.fixture
+  if (link && (typeof link.tournamentId !== 'string' || typeof link.fixtureId !== 'string'))
+    return Response.json({ error: 'Invalid fixture.' }, { status: 400 })
+  const state = await saveLiveMatch(body.id, {
+    setup: body.setup,
+    fixture: link ? { tournamentId: link.tournamentId, fixtureId: link.fixtureId } : undefined,
+  })
+  if (!state)
+    return Response.json(
+      { error: 'Finish the current tournament match first, or refresh to check the fixture and teams.' },
+      { status: 409 },
+    )
+  return state ? Response.json(state, { status: 201 }) : conflict()
 }
 
 export async function PUT(request: Request) {
   const state = await request.json().catch(() => null)
-  if (typeof state?.id !== 'string' || !Array.isArray(state.deliveries) || !Array.isArray(state.undo) ||
-      !['home','away','batting','bowling','striker','nonStriker','bowler'].every(k => typeof state[k] === 'string') ||
-      !['runs','wickets','legalBalls','maxOvers'].every(k => Number.isSafeInteger(state[k]) && state[k] >= 0)) {
-    return Response.json({error:'Invalid match state.'},{status:400})
+  if (
+    typeof state?.id !== 'string' ||
+    !Array.isArray(state.deliveries) ||
+    !Array.isArray(state.undo) ||
+    !['home', 'away', 'batting', 'bowling', 'striker', 'nonStriker', 'bowler'].every(
+      (k) => typeof state[k] === 'string',
+    ) ||
+    !['runs', 'wickets', 'legalBalls', 'maxOvers'].every((k) => Number.isSafeInteger(state[k]) && state[k] >= 0)
+  ) {
+    return Response.json({ error: 'Invalid match state.' }, { status: 400 })
   }
-  return await saveLiveMatch(state.id, {state}) ? Response.json({ok:true}) : conflict()
+  return (await saveLiveMatch(state.id, { state })) ? Response.json({ ok: true }) : conflict()
 }

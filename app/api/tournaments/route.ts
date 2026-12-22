@@ -1,42 +1,33 @@
-import { NextResponse } from 'next/server'
-import { pool } from '@/lib/db'
-import type { Tournament } from '@/lib/tournament'
+import { deleteSchedule, saveSchedule, tournaments } from '@/lib/tournament-store'
+import type { TournamentTeam } from '@/lib/tournament'
 
-const toTournament = (row: Record<string, unknown>): Tournament => ({
-  id: String(row.id),
-  name: String(row.name),
-  shortName: String(row.short_name),
-  format: row.format as Tournament['format'],
-  status: row.status as Tournament['status'],
-  overs: Number(row.overs),
-  groupsCount: Number(row.groups_count),
-  teams: row.teams as Tournament['teams'],
-  fixtures: row.fixtures as Tournament['fixtures'],
-  standings: row.standings as Tournament['standings'],
-  createdAt: String(row.created_at),
-  updatedAt: String(row.updated_at),
-})
-
+const valid = (s: unknown, max: number) => typeof s === 'string' && !!s.trim() && s.length <= max
 export async function GET() {
-  const { rows } = await pool.query('SELECT * FROM broadcast_tournaments ORDER BY created_at DESC')
-  return NextResponse.json(rows.map(toTournament))
+  return Response.json(await tournaments(), { headers: { 'Cache-Control': 'no-store' } })
 }
-
 export async function PUT(request: Request) {
-  const tournament = await request.json() as Tournament
-  if (!tournament.id || !tournament.name.trim() || !tournament.shortName.trim()) return NextResponse.json({ error: 'Tournament name and short name are required.' }, { status: 400 })
-  await pool.query(
-    `INSERT INTO broadcast_tournaments (id,name,short_name,format,status,overs,groups_count,teams,fixtures,standings,updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,now())
-     ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name,short_name=EXCLUDED.short_name,format=EXCLUDED.format,status=EXCLUDED.status,overs=EXCLUDED.overs,groups_count=EXCLUDED.groups_count,teams=EXCLUDED.teams,fixtures=EXCLUDED.fixtures,standings=EXCLUDED.standings,updated_at=now()`,
-    [tournament.id, tournament.name.trim(), tournament.shortName.trim().toUpperCase(), tournament.format, tournament.status, tournament.overs, tournament.groupsCount, JSON.stringify(tournament.teams), JSON.stringify(tournament.fixtures), JSON.stringify(tournament.standings)],
+  const input = await request.json().catch(() => null)
+  if (
+    !input ||
+    !valid(input.id, 80) ||
+    !valid(input.name, 90) ||
+    !valid(input.shortName, 8) ||
+    !Number.isInteger(input.overs) ||
+    ![2, 4].includes(input.groupsCount) ||
+    ![1, 2, 3, 4, 5].includes(input.legs ?? 1) ||
+    !['league', 'knockout', 'groups_knockout'].includes(input.format) ||
+    !Array.isArray(input.teams) ||
+    input.teams.length < 2 ||
+    input.teams.length > 16 ||
+    !input.teams.every((team: TournamentTeam) => valid(team?.id, 150))
   )
-  return NextResponse.json({ ok: true })
+    return Response.json({ error: 'Check the tournament name, format, teams and overs.' }, { status: 400 })
+  const error = await saveSchedule(input)
+  return error ? Response.json({ error }, { status: 409 }) : Response.json({ ok: true })
 }
-
 export async function DELETE(request: Request) {
   const id = new URL(request.url).searchParams.get('id')
-  if (!id) return NextResponse.json({ error: 'Tournament id is required.' }, { status: 400 })
-  await pool.query('DELETE FROM broadcast_tournaments WHERE id=$1', [id])
-  return NextResponse.json({ ok: true })
+  if (!id || !(await deleteSchedule(id)))
+    return Response.json({ error: 'Tournament not found or a match is live.' }, { status: 409 })
+  return Response.json({ ok: true })
 }

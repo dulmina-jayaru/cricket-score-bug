@@ -67,7 +67,9 @@ export type InningsSummary = {
   runs: number; wickets: number; legalBalls: number
 }
 
+export type FixtureLink = { tournamentId: string; fixtureId: string }
 export type MatchState = {
+  fixture?: FixtureLink
   id: string; home: string; away: string; batting: string; bowling: string
   runs: number; wickets: number; legalBalls: number; maxOvers: number; target?: number
   striker: string; nonStriker: string; bowler: string
