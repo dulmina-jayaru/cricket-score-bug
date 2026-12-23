@@ -5,7 +5,7 @@ import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { IndiaFlag, NewZealandFlag } from './flags'
 import type { MatchState } from '@/lib/cricket'
-import { overs, runRate } from '@/lib/cricket'
+import { activeFigures, overs, runRate } from '@/lib/cricket'
 
 gsap.registerPlugin(useGSAP)
 
@@ -14,6 +14,7 @@ function reduced() {
 }
 
 export function ScoreBug({ state }: { state: MatchState }) {
+  const {striker,nonStriker,bowler} = activeFigures(state)
   const currentOver = state.deliveries.slice(-6)
   const scope = useRef<HTMLDivElement>(null)
   const lastBallId = currentOver.at(-1)?.id
@@ -61,8 +62,8 @@ export function ScoreBug({ state }: { state: MatchState }) {
     <div className="flex h-[62px] w-full items-stretch">
       <div data-bug="seg" className="flex"><FlagBox>{state.batting === 'IND' ? <IndiaFlag className="h-8 w-12" /> : <NewZealandFlag className="h-8 w-12" />}</FlagBox><Bolt left="white" right="navy" /></div>
       <section data-bug="seg" className="flex min-w-0 flex-1 flex-col justify-center gap-1 bg-bug-navy px-3 text-white">
-        <Batter name={state.nonStriker} runs={state.nonStrikerRuns} balls={state.nonStrikerBalls} />
-        <Batter name={state.striker} runs={state.strikerRuns} balls={state.strikerBalls} strike />
+        <Batter {...nonStriker} />
+        <Batter {...striker} strike />
       </section>
       <div data-bug="seg" className="flex min-w-0 flex-[1.15]"><Bolt left="navy" right="cream" />
       <section className="flex min-w-0 flex-1 flex-col items-center justify-center bg-bug-cream px-2 text-bug-navy">
@@ -70,7 +71,7 @@ export function ScoreBug({ state }: { state: MatchState }) {
         <strong className="text-xs">RUN RATE {runRate(state)}</strong>
       </section><Bolt left="navy" right="cream" flip /></div>
       <section data-bug="seg" className="flex min-w-0 flex-1 flex-col justify-center gap-1 bg-bug-navy px-3 text-white">
-        <div className="flex justify-between text-base"><b>{state.bowler}</b><b className="text-bug-gold">{state.bowlerWickets}-{state.bowlerRuns} <small>{overs(state.bowlerBalls)}</small></b></div>
+        <div className="flex justify-between text-base"><b>{state.bowler}</b><b className="text-bug-gold">{bowler.wickets}-{bowler.runs} <small>{bowler.overs}</small></b></div>
         <div className="flex gap-1">{currentOver.map(d => <span key={d.id} data-bug="ball" className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold ${d.label==='6'?'bg-bug-magenta':'bg-cyan-400 text-bug-navy'}`}>{d.label}</span>)}</div>
       </section>
       <div data-bug="seg" className="flex"><Bolt left="white" right="navy" flip />

@@ -23,6 +23,12 @@ export async function liveMatch(reader: Pick<typeof db, 'select'> = db) {
   return row?.state ?? demoMatch
 }
 
+export async function feedMatch(id: string | null) {
+  const [row] = await db.select().from(matches).where(id ? eq(matches.id, id) : undefined)
+    .orderBy(desc(matches.updated), desc(matches.id)).limit(1)
+  return row
+}
+
 export async function matchHistory(query: string, page: number) {
   const size = 10
   const [latest] = await db

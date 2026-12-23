@@ -411,6 +411,20 @@ export function scorecard(state: MatchState): Scorecard {
   return { batters: batList, bowlers: bowlList }
 }
 
+export function activeFigures(state: MatchState) {
+  const { batters, bowlers } = scorecard(state)
+  const batter = (name: string) => {
+    const card = batters.find(b => b.name === name)
+    return { name, runs: card?.runs ?? 0, balls: card?.balls ?? 0 }
+  }
+  const bowler = bowlers.find(b => b.name === state.bowler)
+  return {
+    striker: batter(state.striker), nonStriker: batter(state.nonStriker),
+    bowler: { name: state.bowler, runs: bowler?.runs ?? 0, wickets: bowler?.wickets ?? 0,
+      balls: bowler?.balls ?? 0, overs: bowler?.overs ?? '0.0' },
+  }
+}
+
 export const MAX_LEGAL_BALLS_PER_OVER = 6
 
 // Legal deliveries bowled by the current bowler in their current spell (the over

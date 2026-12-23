@@ -39,7 +39,7 @@ export function GraphicOverlay(props: Parameters<typeof GraphicOverlayContent>[0
   )
 }
 
-function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances = [], playerStatMode = 'career', ar3dEnabled = true, homeTeam, awayTeam }: { state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; matchPerformances?: MatchPerformance[]; playerStatMode?: 'career' | 'match'; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
+function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances = [], playerStatMode = 'career', ar3dEnabled = true, externalCamera, homeTeam, awayTeam }: { externalCamera?: boolean; state: MatchState; cue: GraphicCue; playerIndex?: PlayerIndex; matchPerformances?: MatchPerformance[]; playerStatMode?: 'career' | 'match'; ar3dEnabled?: boolean; homeTeam?: Team; awayTeam?: Team }) {
   if (!cue || cue.type === 'SCORE BUG') return null
 
   if (cue.type === 'MATCH SUMMARY') return <div className="absolute inset-0 motion-safe:animate-bug-in">
@@ -51,7 +51,7 @@ function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances
     const sceneProps = { state, homeTeam, awayTeam }
     return (
       <div className={`absolute inset-0 ${ar3dEnabled ? '' : 'bg-[#101d30]'}`}>
-        {ar3dEnabled ? <CameraFeed /> : null}
+        {ar3dEnabled && !externalCamera ? <CameraFeed /> : null}
         <StudioData key={`data:${sceneKey}`} state={state} cue={cue} entry={playerIndex[cue.detail ?? '']} />
         {cue.type === 'MATCH INTRO' ? <MatchIntroScene key={sceneKey} {...sceneProps} /> : null}
         {cue.type === 'INNINGS SUMMARY' ? <InningsSummaryScene key={sceneKey} {...sceneProps} /> : null}
@@ -70,7 +70,7 @@ function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances
     if (!isPanel) {
       return (
         <div className="absolute inset-0">
-          <CameraFeed />
+          {!externalCamera && <CameraFeed />}
           <EventTitle key={`${cue.type}:${cue.detail ?? ''}:${cue.takeId ?? 0}`} title={cue.title} detail={cue.detail} accent={accent} />
         </div>
       )
@@ -80,7 +80,7 @@ function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances
     const panelKey = `${cue.type}:${cue.detail ?? ''}:${cue.takeId ?? 0}`
     return (
       <div className="absolute inset-0">
-        <CameraFeed />
+        {!externalCamera && <CameraFeed />}
         {cue.type === 'PLAYER CARD' ? (
           <PlayerCard key={panelKey} name={cue.detail ?? ''} entry={cue.detail ? playerIndex[cue.detail] : undefined} performance={performanceFor(cue.detail, playerIndex, matchPerformances)} mode={cue.playerStatMode ?? playerStatMode} />
         ) : (
