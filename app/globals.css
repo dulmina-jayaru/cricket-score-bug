@@ -4,12 +4,10 @@
 
 .studio-trend { --chart-1: var(--color-bug-gold); --chart-2: #8fb7e6; }
 
-.analysis-glass {
+.analysis-glass { transform: scale(.92); }
+.analysis-glass .deck, .player-glass {
   --glass-ink: 7 17 34;
   --glass-light: 213 232 255;
-  transform: scale(.92);
-}
-.analysis-glass .deck {
   border-radius: 1.2cqw;
   border: .12cqw solid rgb(var(--glass-light) / .34);
   background: linear-gradient(145deg, rgb(var(--glass-light) / .15), transparent 36%),

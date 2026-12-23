@@ -46,10 +46,10 @@ function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances
     <MatchSummary state={state} broadcast homeTeam={homeTeam} awayTeam={awayTeam}/>
   </div>
 
-  if (analysisTypes.includes(cue.type)) return <>
+  if (analysisTypes.includes(cue.type) || cue.type.endsWith(' PLAYER CARD')) return <>
     {ar3dEnabled && !externalCamera && <CameraFeed />}
     <div className="analysis-glass absolute inset-x-0 top-0 bottom-[15%]">
-      <StudioData key={`${cue.type}:${cue.takeId}`} state={state} cue={cue}/>
+      <StudioData key={`${cue.type}:${cue.takeId}`} state={state} cue={cue} entry={playerIndex[cue.detail ?? '']}/>
     </div>
   </>
 
@@ -59,7 +59,6 @@ function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances
     return (
       <div className={`absolute inset-0 ${ar3dEnabled ? '' : 'bg-[#101d30]'}`}>
         {ar3dEnabled && !externalCamera ? <CameraFeed /> : null}
-        <StudioData key={`data:${sceneKey}`} state={state} cue={cue} entry={playerIndex[cue.detail ?? '']} />
         {cue.type === 'MATCH INTRO' ? <MatchIntroScene key={sceneKey} {...sceneProps} /> : null}
         {cue.type === 'INNINGS SUMMARY' ? <InningsSummaryScene key={sceneKey} {...sceneProps} /> : null}
         {cue.type === 'WINNER' ? <WinnerScene key={sceneKey} {...sceneProps} /> : null}
@@ -255,9 +254,11 @@ function PlayerCard({ name, entry, performance, mode }: { name: string; entry?: 
   const accent = entry?.team.color || '#e9a928'
   return (
     <div className="absolute inset-x-[3%] bottom-[30%]">
-      <MotionPanel className="flex items-stretch overflow-hidden border-l-4 bg-[#0b1526]/95 text-white" style={{ borderColor: accent }}>
-        <div data-motion="edge" className="flex w-[12%] min-w-16 shrink-0 items-center justify-center text-[2.4cqw] font-black" style={{ backgroundColor: accent }}>{initials}</div>
-        <div className="min-w-0 flex-1 p-3">
+      <MotionPanel className="player-glass flex items-stretch overflow-hidden text-bug-cream">
+        <div data-motion="edge" className="flex w-[16%] shrink-0 items-center justify-center">
+          <span className="grid size-[10cqw] place-items-center rounded-full border-[.35cqw] bg-bug-navy/80 text-[3cqw] font-black" style={{borderColor:accent}}>{initials}</span>
+        </div>
+        <div className="min-w-0 flex-1 p-[1.5cqw]">
           <div data-motion="item" className="flex items-baseline gap-2">
             <b className="truncate text-[2.1cqw] tracking-wide">{name || '—'}</b>
             {p?.jersey ? <span className="text-[1.05cqw] text-white/50">#{p.jersey}</span> : null}
@@ -291,7 +292,7 @@ function PlayerCard({ name, entry, performance, mode }: { name: string; entry?: 
   )
 }
 function CardStat({ label, value }: { label: string; value: number | string }) {
-  return <div><div className="text-[1.425cqw] font-black tabular-nums text-[#e9a928]" data-count={countAttr(value)}>{value}</div><div className="text-[0.75cqw] tracking-widest text-white/45">{label}</div></div>
+  return <div><div className="text-[1.9cqw] font-black tabular-nums text-bug-gold" data-count={countAttr(value)}>{value}</div><div className="text-[1.1cqw] tracking-widest text-bug-cream/85">{label}</div></div>
 }
 
 function DataGraphic({ state, type }: { state: MatchState; type: string }) {
