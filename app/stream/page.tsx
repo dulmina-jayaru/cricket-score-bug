@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Copy, ExternalLink } from 'lucide-react'
-import { ObsControls } from '@/components/obs-controls'
+import { YoutubeControls } from '@/components/youtube-controls'
 
 function Share({label,text,link=false}:{label:string;text:string;link?:boolean}) {
   const [note,setNote]=useState('Copy')
@@ -22,9 +22,9 @@ export default function StreamPage(){
   return <main className="min-h-screen bg-bug-navy font-sans text-bug-cream"><div className="mx-auto max-w-5xl px-5 py-7">
     <a className="inline-flex items-center gap-2 text-bug-gold" href="/"><ArrowLeft size={16}/> Cricket Control</a>
     <h1 className="my-5 font-condensed text-4xl font-bold uppercase">Stream & live data</h1>
-    <div className="grid items-start gap-5 md:grid-cols-2"><ObsControls/>
+    <div className="grid items-start gap-5 md:grid-cols-2"><YoutubeControls/>
       <div className="grid min-w-0 gap-5 border border-current/20 p-5">
-        <Share label="OBS overlay" text={origin+'/overlay'} link/>
+        <Share label="Standalone graphics overlay" text={origin+'/overlay'} link/>
         <p>Use the published site URLs for external access. The overlay follows your program graphics and score.</p>
         <Share label="Public live API · JSON" text={feed} link/>
         <p>GET the latest match every 5 seconds. Each innings includes all deliveries in order, including extras. Replace the snapshot on each update to reflect corrections.</p>
