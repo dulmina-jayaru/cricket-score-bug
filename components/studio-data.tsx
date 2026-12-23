@@ -8,7 +8,7 @@ import type { PlayerIndex } from './program-graphics'
 import { analytics, inningsStatus, overs, scorecard, type Delivery, type GraphicCue, type MatchState } from '@/lib/cricket'
 
 export const analysisTypes = ['SCORE COMPARISON','RUN RATE','PROJECTED SCORE']
-const frames = new Set([...analysisTypes,'MATCH SUMMARY','MATCH INTRO','INNINGS SUMMARY','WINNER','BATTER PLAYER CARD','BOWLER PLAYER CARD'])
+const frames = new Set(['MATCH SUMMARY','MATCH INTRO','INNINGS SUMMARY','WINNER','BATTER PLAYER CARD','BOWLER PLAYER CARD'])
 export const fullFrame = (cue: GraphicCue) => !!cue && frames.has(cue.type)
 
 function photo(value?: string) {

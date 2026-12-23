@@ -27,6 +27,7 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
   const [toolsOpen,setToolsOpen]=useState(false)
   const [streamOpen,setStreamOpen]=useState(false)
   const [sending,setSending]=useState(false)
+  const [directProgram,setDirectProgram]=useState(false)
   const [showPreview,setShowPreview]=useState(true)
   const [showProgram,setShowProgram]=useState(true)
   const [playerStatMode,setPlayerStatMode]=useState<'career'|'match'>('career')
@@ -99,7 +100,7 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
       : type==='INNINGS SUMMARY' ? `${state.batting} ${state.runs}-${state.wickets} · ${overs(state.legalBalls)} overs`
       : type==='MATCH INTRO' ? `${state.home} v ${state.away}` : undefined
     const q:GraphicCue={type,title:type,detail:detail??derived??(type==='PLAYER CARD'?state.striker:undefined),playerStatMode:type.endsWith('PLAYER CARD')?playerStatMode:undefined,takeId:Date.now()}
-    commit({...state,preview:q,program:state.autoTake?q:state.program})
+    commit({...state,preview:q,program:directProgram?q:state.program})
   }
   function beginNextInnings(setup:NextInningsSetup){
     const chasing=state.bowling, need=state.runs+1
@@ -155,11 +156,21 @@ export function BroadcastConsole({ initial = demoMatch }: { initial?: MatchState
       <aside className={`min-w-0 bg-[#0e151f] md:col-start-2 md:row-start-1 md:row-span-2 md:sticky md:top-0 md:max-h-dvh md:self-start md:overflow-y-auto ${state.matchOver?'max-md:row-start-1':''}`}>
         <nav className="grid grid-cols-3 border-b border-[#29313c]">{(['score','graphics','match'] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={`h-12 text-xs font-bold uppercase tracking-wider ${tab===t?'border-b-2 border-[#e9a928] bg-[#182231] text-white':'text-[#8995a5]'}`}>{t}</button>)}</nav>
         {(tab==='match'||(tab==='score'&&state.matchOver))&&<div className="grid gap-3 border-b border-[#29313c] p-4">
-          {state.matchOver&&<><MatchSummary state={state} homeTeam={homeTeam} awayTeam={awayTeam}/><button className="h-11 border border-bug-gold text-sm font-bold text-bug-gold" onClick={()=>cue('MATCH SUMMARY',state.result)}>{state.autoTake?'SHOW':'PREVIEW'} MATCH SUMMARY</button></>}
+          {state.matchOver&&<><MatchSummary state={state} homeTeam={homeTeam} awayTeam={awayTeam}/><button className="h-11 border border-bug-gold text-sm font-bold text-bug-gold" onClick={()=>cue('MATCH SUMMARY',state.result)}>{directProgram?'SHOW':'PREVIEW'} MATCH SUMMARY</button></>}
           {state.fixture?<a href="/tournaments" className="flex h-11 items-center justify-center bg-bug-gold font-bold text-bug-navy">TOURNAMENT STANDINGS</a>:<button onClick={()=>setAction('new')} className="h-11 bg-[#e9a928] font-bold text-[#111923]">NEW MATCH</button>}
         </div>}
         {tab==='score' && !state.matchOver ? <ScoreControls ball={ball} state={state} commit={commit} teams={teams} spellBalls={spellBalls}/> : null}
-        {tab==='graphics' ? <GraphicsControls state={state} commit={commit} cue={cue} teams={teams} globalPlayers={globalPlayers} playerStatMode={playerStatMode} setPlayerStatMode={setPlayerStatMode}/> : null}
+        {tab==='graphics' && <>
+          <label className="flex cursor-pointer items-center justify-between border-b border-current/15 p-4">
+            <span className="flex flex-col gap-1">
+              <strong className="text-sm tracking-wide">DIRECT TO PROGRAM</strong>
+              <span id="routing-hint" className="text-sm text-bug-cream/80">{directProgram?'Selections go on air immediately.':'Preview first, then press TAKE.'}</span>
+            </span>
+            <input type="checkbox" role="switch" aria-label="Direct to Program" aria-describedby="routing-hint" checked={directProgram} onChange={e=>setDirectProgram(e.target.checked)} className="peer sr-only"/>
+            <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-current/30 after:absolute after:top-1 after:left-1 after:size-4 after:rounded-full after:bg-bug-cream after:transition-transform peer-checked:bg-bug-gold peer-checked:after:translate-x-5 peer-checked:after:bg-bug-navy peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4"/>
+          </label>
+          <GraphicsControls directProgram={directProgram} state={state} commit={commit} cue={cue} teams={teams} globalPlayers={globalPlayers} playerStatMode={playerStatMode} setPlayerStatMode={setPlayerStatMode}/>
+        </>}
         {tab==='match' && !state.matchOver ? <MatchControls state={state} commit={commit} innings={innings} status={status} onStartInnings={()=>setInningsOpen(true)} onEndMatch={()=>setAction('end')}/> : null}
       </aside>
     </div>
@@ -362,7 +373,7 @@ function ScoreControls({ball,state,commit,teams,spellBalls}:{ball:(k:BallKind,r:
     </div>
   </div>:null}
   <SectionTitle>RUNS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[0,1,2,3,4,5,6].map(n=><button key={n} onClick={()=>ball('run',n)} className={`h-14 border font-bold ${n===4||n===6?'border-[#e9a928] bg-[#30291a] text-[#f1ba4b]':'border-[#394556] bg-[#182231]'}`}>{n===0?'DOT':n}</button>)}<button onClick={()=>ball('wicket',0)} className="h-14 border border-[#d94f4f] bg-[#381d24] font-bold text-[#ff7382]">WKT</button></div><SectionTitle>EXTRAS</SectionTitle><div className="grid grid-cols-4 gap-2 py-3">{[['WD','wide'],['NB','no-ball'],['B','bye'],['LB','leg-bye']].map(([l,k])=><button key={l} onClick={()=>ball(k as BallKind, k==='wide'||k==='no-ball'?0:1)} className="h-11 border border-[#394556] bg-[#182231] font-bold">{l}</button>)}</div><div className="grid grid-cols-2 gap-2"><button onClick={()=>commit({...state,freeHit:!state.freeHit})} className={`h-11 border font-bold ${state.freeHit?'border-[#e9a928] bg-[#e9a928] text-[#111923]':'border-[#394556]'}`}>FREE HIT</button><button className="h-11 border border-[#394556] font-bold">EDIT LAST BALL</button></div><div className="mt-4 border border-[#29313c] p-3"><label className="flex items-center justify-between text-xs"><span>AUTO TAKE EVENTS</span><input type="checkbox" checked={state.autoTake} onChange={e=>commit({...state,autoTake:e.target.checked})}/></label></div></div>}
-function GraphicsControls({state,commit,cue,teams,globalPlayers,playerStatMode,setPlayerStatMode}:{state:MatchState;commit:(s:MatchState)=>void;cue:(s:string,detail?:string)=>void;teams:Team[];globalPlayers:import('@/lib/cricket').Player[];playerStatMode:'career'|'match';setPlayerStatMode:(mode:'career'|'match')=>void}){
+function GraphicsControls({directProgram,state,commit,cue,teams,globalPlayers,playerStatMode,setPlayerStatMode}:{directProgram:boolean;state:MatchState;commit:(s:MatchState)=>void;cue:(s:string,detail?:string)=>void;teams:Team[];globalPlayers:import('@/lib/cricket').Player[];playerStatMode:'career'|'match';setPlayerStatMode:(mode:'career'|'match')=>void}){
   const squadNames=teams.filter(t=>t.shortName===state.batting||t.shortName===state.bowling).flatMap(t=>t.players.map(p=>p.name))
   const participants = [...state.deliveries,...(state.innings1?.deliveries??[])].flatMap(d=>[d.batter,d.bowler,d.batterOut??''])
   const roster=[...new Set([...participants,...squadNames,...globalPlayers.map(player=>player.name),state.striker,state.nonStriker,state.bowler])]
@@ -384,7 +395,7 @@ function GraphicsControls({state,commit,cue,teams,globalPlayers,playerStatMode,s
     </div>
     <SectionTitle>GRAPHICS LIBRARY</SectionTitle>
     <div className="grid grid-cols-2 gap-2 py-3">{graphics.filter(g=>g!=='PLAYER CARD').map(g=><button key={g} onClick={()=>cue(g)} className="min-h-11 border border-[#394556] bg-[#182231] px-2 text-xs font-bold">{g}</button>)}</div>
-    <div className="sticky bottom-0 grid grid-cols-3 gap-2 bg-[#0e151f] pt-3"><button onClick={()=>commit({...state,preview:null})} className="h-12 border border-[#394556] font-bold">CLEAR PVW</button><button onClick={()=>commit({...state,program:state.preview})} className="h-12 bg-[#d94f4f] font-bold">TAKE</button><button onClick={()=>commit({...state,program:null})} className="h-12 border border-[#d94f4f] text-[#ff7382] font-bold">CLEAR PGM</button></div>
+    <div className="sticky bottom-0 grid grid-cols-3 gap-2 bg-[#0e151f] pt-3"><button onClick={()=>commit({...state,preview:null})} className="h-12 border border-[#394556] font-bold">CLEAR PVW</button>{directProgram?<span className="grid h-12 place-items-center border border-bug-gold text-sm font-bold text-bug-gold">DIRECT ON</span>:<button onClick={()=>commit({...state,program:state.preview})} className="h-12 bg-[#d94f4f] font-bold">TAKE</button>}<button onClick={()=>commit({...state,program:null})} className="h-12 border border-[#d94f4f] text-[#ff7382] font-bold">CLEAR PGM</button></div>
   </div>
 }
 function MatchControls({state,commit,innings,status,onStartInnings,onEndMatch}:{state:MatchState;commit:(s:MatchState)=>void;innings:number;status:ReturnType<typeof inningsStatus>;onStartInnings:()=>void;onEndMatch:()=>void}){

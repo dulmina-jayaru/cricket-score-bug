@@ -4,6 +4,32 @@
 
 .studio-trend { --chart-1: var(--color-bug-gold); --chart-2: #8fb7e6; }
 
+.analysis-glass {
+  --glass-ink: 7 17 34;
+  --glass-light: 213 232 255;
+  transform: scale(.92);
+}
+.analysis-glass .deck {
+  border-radius: 1.2cqw;
+  border: .12cqw solid rgb(var(--glass-light) / .34);
+  background: linear-gradient(145deg, rgb(var(--glass-light) / .15), transparent 36%),
+    linear-gradient(115deg, rgb(var(--glass-ink) / .94), rgb(var(--glass-ink) / .77));
+  backdrop-filter: blur(1.1cqw) saturate(125%);
+  box-shadow: inset 0 .16cqw .18cqw rgb(var(--glass-light) / .25),
+    0 .35cqw 0 rgb(var(--glass-ink) / .8), 0 1cqw 2cqw rgb(var(--glass-ink) / .45);
+}
+.analysis-glass .rail { visibility: hidden; }
+.analysis-glass .figures {
+  background: linear-gradient(rgb(var(--glass-light) / .09), transparent);
+  border-top: .1cqw solid rgb(var(--glass-light) / .2);
+  padding-block: .5cqw;
+}
+.analysis-glass .strap {
+  background: rgb(var(--glass-ink) / .7);
+  color: var(--color-bug-cream);
+  border-top: .12cqw solid rgb(var(--glass-light) / .25);
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

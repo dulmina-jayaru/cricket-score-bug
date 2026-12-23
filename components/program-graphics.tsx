@@ -4,7 +4,7 @@ import { analytics, overs, scorecard, type GraphicCue, type MatchState, type Pla
 import { InningsSummaryScene, MatchIntroScene, WinnerScene } from './broadcast-scenes'
 import { MatchSummary } from './match-summary'
 import { CameraFeed } from './camera-feed'
-import { StudioData, fullFrame } from './studio-data'
+import { StudioData, analysisTypes, fullFrame } from './studio-data'
 import { EventTitle, MotionPanel, MotionSwap } from './broadcast-motion'
 import type { MatchPerformance } from '@/app/api/performances/route'
 
@@ -45,6 +45,13 @@ function GraphicOverlayContent({ state, cue, playerIndex = {}, matchPerformances
   if (cue.type === 'MATCH SUMMARY') return <div className="absolute inset-0 motion-safe:animate-bug-in">
     <MatchSummary state={state} broadcast homeTeam={homeTeam} awayTeam={awayTeam}/>
   </div>
+
+  if (analysisTypes.includes(cue.type)) return <>
+    {ar3dEnabled && !externalCamera && <CameraFeed />}
+    <div className="analysis-glass absolute inset-x-0 top-0 bottom-[15%]">
+      <StudioData key={`${cue.type}:${cue.takeId}`} state={state} cue={cue}/>
+    </div>
+  </>
 
   if (fullFrame(cue)) {
     const sceneKey = `${cue.type}:${cue.takeId ?? 0}`
