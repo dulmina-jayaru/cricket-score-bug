@@ -1,3 +1,4 @@
+import {matchLinks} from '@/lib/match-links'
 import {feedMatch,matchHistory} from '@/lib/live-match'
 import {activeFigures,analytics,currentInnings,overs,runRate,type Player,type Team} from '@/lib/cricket'
 import {inningsFeed,playerFeed} from '@/lib/match-feed'
@@ -9,7 +10,7 @@ import {GET as loadRecords,type MatchPerformance} from '../performances/route'
 
 const feeds=['all','match','score','innings','deliveries','players','teams','analytics','program','tournament','fixtures','standings','leaderboard','matches','tournaments']
 function json(data:unknown,status=200){
-  return Response.json(data,{status,headers:{'Access-Control-Allow-Origin':'*','Cache-Control':status===200?'public, max-age=1, s-maxage=3':'no-store'}})
+  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Vary':'Authorization'}})
 }
 export async function GET(request:Request){
   const params=new URL(request.url).searchParams
@@ -22,7 +23,7 @@ export async function GET(request:Request){
       const page=Number(params.get('page')??1)
       if(!Number.isInteger(page)||page<1||page>100000)return json({error:'Invalid page'},400)
       const {rows,hasMore,current}=await matchHistory('',page)
-      return json({page,hasMore,current,matches:rows.map(({id,name,updated,state})=>({id,name,updated,fixture:state?.fixture,result:state?.result}))})
+      return json({page,hasMore,current,matches:rows.map(({id,name,updated,state})=>({id,name,updated,fixture:state?.fixture,result:state?.result,links:matchLinks(id)}))})
     }
     if(feed==='tournaments')return json({tournaments:(await tournaments()).map(({id,name,shortName,status,format,overs})=>({id,name,shortName,status,format,overs}))})
     const eventOnly=['tournament','fixtures','standings','leaderboard'].includes(feed)
@@ -39,7 +40,7 @@ export async function GET(request:Request){
       return json({tournamentId:tournamentId??null,[feed]:value??null})
     }
     if(!s)return json({error:'Match not found'},404)
-    const meta={version:1,matchId:s.id,updatedAt:row?.updated}
+    const meta={version:1,matchId:s.id,updatedAt:row?.updated,links:matchLinks(s.id)}
     const match={name:row?.name,home:s.home,away:s.away,status:s.matchOver?'finished':'live',maxOvers:s.maxOvers,fixture:s.fixture??null,
       target:s.target??null,result:s.result??null,striker:s.striker,nonStriker:s.nonStriker,bowler:s.bowler,currentInnings:currentInnings(s)}
     const score={batting:s.batting,bowling:s.bowling,runs:s.runs,wickets:s.wickets,overs:overs(s.legalBalls),legalBalls:s.legalBalls,runRate:Number(runRate(s)),freeHit:s.freeHit,

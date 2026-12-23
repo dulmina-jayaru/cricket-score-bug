@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       { error: 'Finish the current tournament match first, or refresh to check the fixture and teams.' },
       { status: 409 },
     )
-  return state ? Response.json(state, { status: 201 }) : conflict()
+  return Response.json(state, { status: 201, headers: { Location: `/api/matches/${encodeURIComponent(state.id)}` } })
 }
 
 export async function PUT(request: Request) {

@@ -30,7 +30,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <span>Last updated · Newest first</span>{query&&<a href="/history" className="text-[#e9a928] underline">Clear search</a>}
       </div>
       <div className="grid gap-3">
-        {rows.map(row=>row.state && <HistoryEntry key={row.id} state={row.state} current={row.id===current} updated={row.updated}/>)}
+        {rows.map(row=>row.state && <div key={row.id}>
+          <HistoryEntry state={row.state} current={row.id===current} updated={row.updated}/>
+          <a className="inline-flex min-h-10 items-center text-sm font-bold text-bug-gold underline" href={`/stream?matchId=${encodeURIComponent(row.id)}`}>API links for {row.name}</a>
+        </div>)}
         {!rows.length&&<div className="border border-[#29313c] bg-[#111923] p-8 text-center">{query?'No matches found for this team.':page>1?'No more matches.':'No saved matches yet.'}</div>}
       </div>
       {(page>1||hasMore)&&<nav aria-label="History pages" className="mt-5 flex items-center justify-between text-sm">
