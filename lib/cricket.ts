@@ -438,6 +438,23 @@ export function currentSpellLegalBalls(state: MatchState): number {
   }
   return count
 }
+// Deliveries belonging to the over in progress. A just-completed over stays
+// visible until the first ball of the next over is bowled, then the strip resets.
+export function currentOverDeliveries(state: MatchState): Delivery[] {
+  const { deliveries } = state
+  let legal = 0
+  let previousStart = 0
+  let start = 0
+  deliveries.forEach((d, i) => {
+    if (!d.legal) return
+    legal++
+    if (legal % MAX_LEGAL_BALLS_PER_OVER === 0) {
+      previousStart = start
+      start = i + 1
+    }
+  })
+  return deliveries.slice(start === deliveries.length ? previousStart : start)
+}
 export const overIsComplete = (state: MatchState) => currentSpellLegalBalls(state) >= MAX_LEGAL_BALLS_PER_OVER
 // True when the bowler has already completed their six legal deliveries and
 // another legal ball would push the over past the limit.

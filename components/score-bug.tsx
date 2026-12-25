@@ -5,7 +5,7 @@ import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { IndiaFlag, NewZealandFlag } from './flags'
 import type { MatchState } from '@/lib/cricket'
-import { activeFigures, overs, runRate } from '@/lib/cricket'
+import { activeFigures, currentOverDeliveries, overs, runRate } from '@/lib/cricket'
 
 gsap.registerPlugin(useGSAP)
 
@@ -15,7 +15,7 @@ function reduced() {
 
 export function ScoreBug({ state }: { state: MatchState }) {
   const {striker,nonStriker,bowler} = activeFigures(state)
-  const currentOver = state.deliveries.slice(-6)
+  const currentOver = currentOverDeliveries(state)
   const scope = useRef<HTMLDivElement>(null)
   const lastBallId = currentOver.at(-1)?.id
 
