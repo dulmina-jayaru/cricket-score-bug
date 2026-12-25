@@ -1,9 +1,10 @@
 import { BufferTarget, canEncodeAudio, canEncodeVideo, HlsOutputFormat, MediaStreamAudioTrackSource, MediaStreamVideoTrackSource, MpegTsOutputFormat, NullTarget, Output, PathedTarget } from 'mediabunny'
+import { registerAacEncoder } from '@mediabunny/aac-encoder'
 
 export async function broadcast(canvas: HTMLCanvasElement, mic: MediaStreamTrack, key: string, signal: AbortSignal, sent: () => void, fail: (message: string) => void) {
   const bitrate = 2_500_000
   if (!await canEncodeVideo('avc', {width:1280,height:720,bitrate})) throw new Error('H.264 encoding unavailable. Try current Chrome or Safari on another supported device.')
-  if (!await canEncodeAudio('aac')) (await import('@mediabunny/aac-encoder')).registerAacEncoder()
+  if (!await canEncodeAudio('aac')) registerAacEncoder()
   signal.throwIfAborted()
   const id = crypto.randomUUID()
   const track = canvas.captureStream(25).getVideoTracks()[0]
@@ -19,7 +20,7 @@ export async function broadcast(canvas: HTMLCanvasElement, mic: MediaStreamTrack
       signal.throwIfAborted()
       // YouTube accepts simple POSTs but does not expose the response to browser JavaScript.
       await fetch(`https://a.upload.youtube.com/http_upload_hls?cid=${encodeURIComponent(key)}&copy=0&file=${path}`, {
-        method:'POST', mode:'no-cors', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', body:buffer, signal
+        method:'POST', mode:'no-cors', credentials:'omit', redirect:'follow', referrerPolicy:'no-referrer', body:buffer, signal
       })
       pending--
       if(path.endsWith('.m3u8') && !signal.aborted){last=Date.now();sent()}

@@ -10,7 +10,7 @@ import {GET as loadRecords,type MatchPerformance} from '../performances/route'
 
 const feeds=['all','match','score','innings','deliveries','players','teams','analytics','program','tournament','fixtures','standings','leaderboard','matches','tournaments']
 function json(data:unknown,status=200){
-  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Vary':'Authorization'}})
+  return Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 }
 export async function GET(request:Request){
   const params=new URL(request.url).searchParams

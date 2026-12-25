@@ -49,7 +49,7 @@ export default function StreamPage(){
     </section>
       <div className="grid min-w-0 gap-5 border border-current/20 p-5">
         <Share label="Standalone graphics overlay" text={origin+'/overlay'} link/>
-        <p>All links require Admin access. External clients must use HTTP Basic over HTTPS. Keep credentials on your server, never in links or browser scripts.</p>
+        <p>All links are public. Anyone with the URL can view the overlay and read the live data.</p>
         <label className="grid gap-2 font-bold">Feed
           <select className="border border-current/30 bg-bug-navy p-2 text-bug-cream" value={section} onChange={e=>{if(tournament!==['tournament','standings','fixtures','leaderboard'].includes(e.target.value))setFilter('');setSection(e.target.value)}}>
             {Object.entries({all:'Full match & tournament',score:'Live scoreboard',match:'Match details',players:'Player scores & wickets',teams:'Teams & squads',innings:'Innings scorecards',deliveries:'Ball by ball',analytics:'Match analytics',program:'On-air graphic',tournament:'Tournament details',fixtures:'Fixtures',standings:'Standings',leaderboard:'Tournament player totals',matches:'Match directory',tournaments:'Tournament directory'}).map(([key,label])=><option key={key} value={key}>{label}</option>)}
@@ -66,7 +66,7 @@ export default function StreamPage(){
         {section==='players'&&<label className="grid gap-1">Player name or ID<input className="border border-current/30 p-2" value={player} onChange={e=>setPlayer(e.target.value)} placeholder="All match players"/></label>}
         <Share label={pinned?'Pinned match API · JSON':'Live API · JSON'} text={endpoint+(params.size?'?'+params:'')} link/>
         <p>Poll every 5 seconds. A pinned URL stays with that match when a new game starts. Find older matches in <a className="underline text-bug-gold" href="/history">History</a>.</p>
-        <Share label="Same-site example · latest score (signed in)" text={`<div id="live-score"></div>\n<script>\nasync function refreshScore() {\n  try {\n    const r = await fetch(${JSON.stringify(feed)});\n    if (!r.ok) return;\n    const match = await r.json();\n    const s = match.innings.at(-1);\n    const last = s.deliveries.at(-1);\n    document.getElementById('live-score').textContent =\n      match.result || s.batting + ' ' + s.runs + '/' + s.wickets +\n      ' (' + s.overs + ' ov)' +\n      (last ? ' · ' + last.type + ': ' + last.runs : '');\n  } finally { setTimeout(refreshScore, 5000); }\n}\nrefreshScore();\n</script>`}/>
+        <Share label="Embed example · latest score" text={`<div id="live-score"></div>\n<script>\nasync function refreshScore() {\n  try {\n    const r = await fetch(${JSON.stringify(feed)});\n    if (!r.ok) return;\n    const match = await r.json();\n    const s = match.innings.at(-1);\n    const last = s.deliveries.at(-1);\n    document.getElementById('live-score').textContent =\n      match.result || s.batting + ' ' + s.runs + '/' + s.wickets +\n      ' (' + s.overs + ' ov)' +\n      (last ? ' · ' + last.type + ': ' + last.runs : '');\n  } finally { setTimeout(refreshScore, 5000); }\n}\nrefreshScore();\n</script>`}/>
       </div>
     </div>
   </div></main>
